@@ -808,7 +808,7 @@ redundant. Their history is in git if it is ever wanted again.
   update a patch, or a minor of a 1.x+ version; no unwithdrawn advisory in
   GitHub's database for `name@new-version`, ecosystem rust/actions; CI's
   `rust` and `shell` passed) is labelled, auto-merged, and approved as the
-  owner of `DEPENDABOT_APPROVER_TOKEN` (MrDClaudeBot, a code owner, since
+  owner of `DEPENDABOT_APPROVER_TOKEN` (oberijoe, a code owner, since
   main needs one); **held: advisory** gets a comment and is looked at again
   by the weekly run; **needs a person** (a major, a 0.x minor, failed
   checks, or superseded by a newer open PR for the same dependency) gets an
@@ -2486,4 +2486,4 @@ Invocation model by major (breaking changes):
   this repo's history was reset). Workflow-file changes need a
   `workflow`-scoped token.
 - Co-authored commits use the bot identity, not the Anthropic no-reply:
-  `Co-Authored-By: Claude <309050497+MrDClaudeBot@users.noreply.github.com>`.
+  `Co-Authored-By: Claude <84191722+oberijoe@users.noreply.github.com>`.
