@@ -2,7 +2,7 @@
 #
 # Two owners, because one is not enough to satisfy branch protection: GitHub
 # never lets a PR author approve their own PR, so with a single owner
-# "Require review from Code Owners" deadlocks every PR. @MrDClaudeBot is the
+# "Require review from Code Owners" deadlocks every PR. @oberijoe is the
 # second owner and approves what @mrdoodles raises.
 #
 # A CODEOWNERS entry only counts if that account has **write** access to the
@@ -11,26 +11,26 @@
 # protection is turned on. Check with:
 #   gh api repos/kanrite/rite/codeowners/errors
 
-*                          @mrdoodles @MrDClaudeBot
+*                          @mrdoodles @oberijoe
 
 # The library both binaries share (ADR-0004: "one library, two interfaces").
 # A change here reaches the CLI and the desktop board at once — the whole
 # point of the split, and the whole reason a mistake here is expensive.
-/crates/rite-lib/           @mrdoodles @MrDClaudeBot
+/crates/rite-lib/           @mrdoodles @oberijoe
 
 # The ticket file format: frontmatter shape, the yaml filter, the strict
 # MiniJinja environment. rite-ui (the companion app, a separate repository)
 # is a format consumer bound by whatever this produces.
-/crates/rite-lib/templates/ @mrdoodles @MrDClaudeBot
-/crates/rite-lib/src/task.rs        @mrdoodles @MrDClaudeBot
-/crates/rite-lib/src/templates.rs   @mrdoodles @MrDClaudeBot
+/crates/rite-lib/templates/ @mrdoodles @oberijoe
+/crates/rite-lib/src/task.rs        @mrdoodles @oberijoe
+/crates/rite-lib/src/templates.rs   @mrdoodles @oberijoe
 
 # tests/test.sh is the compatibility contract with v3 boards, per CLAUDE.md.
 # A change here can silently narrow what the spec actually guarantees.
-/tests/test.sh             @mrdoodles @MrDClaudeBot
+/tests/test.sh             @mrdoodles @oberijoe
 
 # Release-critical. bin-name and the packaging shape decide whether a tagged
 # release produces a working zip at all — see the known rust-release gap
 # recorded in CLAUDE.md.
-/.github/workflows/        @mrdoodles @MrDClaudeBot
-/install.sh                @mrdoodles @MrDClaudeBot
+/.github/workflows/        @mrdoodles @oberijoe
+/install.sh                @mrdoodles @oberijoe
