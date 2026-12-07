@@ -1,6 +1,6 @@
 # Contributing to KanRite
 
-Thanks for taking an interest. KanRite is MIT licensed; anything you
+Thanks for taking an interest. KanRite is Apache-2.0 licensed; anything you
 contribute is under the same licence.
 
 ## Reporting a bug or asking for something

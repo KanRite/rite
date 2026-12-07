@@ -326,5 +326,6 @@ through the repository's Security tab, not in an issue: see
 
 ## Licence
 
-MIT: see [LICENSE](LICENSE). Contributions are accepted under the same
-licence.
+Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Contributions
+are accepted under the same licence. Releases up to and including 5.3.0 were
+MIT licensed and stay under the MIT licence.
