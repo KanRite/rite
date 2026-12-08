@@ -14,6 +14,23 @@ there. Once one becomes work, the issue is where you'll hear about it.
 
 For a security problem, don't open a public issue; see "Security" below.
 
+## Licence and sign-off
+
+KanRite is open source under the [Apache License 2.0](LICENSE). The copyright
+is held by OBERIWORKS LTD and the KanRite contributors (see [NOTICE](NOTICE)).
+Releases up to and including 5.3.0 were under the MIT licence and stay under it.
+
+Every commit needs a `Signed-off-by` line, added with `git commit -s`:
+
+```
+Signed-off-by: Your Name <you@example.com>
+```
+
+It says you have read and agree to the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/): that
+you wrote the change or have the right to submit it, and that you submit it
+under this project's licence. You keep the copyright in your work.
+
 ## Changing the code
 
 1. Fork the repository and branch from `main`. Branch names start with a
