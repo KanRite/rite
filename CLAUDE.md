@@ -65,6 +65,13 @@ redundant. Their history is in git if it is ever wanted again.
   render, touching nothing) and `Draft::write` (file, child link, backlinks).
   That gap is what lets the CLI put the rendered ticket in `$EDITOR` before
   anything is written, while the desktop board writes what it already has.
+- `crates/rite-lib/src/project_group.rs` — project groups (ticket 410): a folder
+  holding several projects, each with its own board. The group is named after
+  the folder and recorded as `project-group` in every board's `.settings`
+  (`rite init`/`join` write it when a second project arrives, `rite project
+  group` for a folder that already had several); a board never changes group.
+  `rite doctor` flags a folder and its boards that disagree. Not to be
+  confused with `group.rs`'s epics and sprints.
 - `crates/rite-lib/src/group.rs` — epics and sprints: the folders a backlog is divided into.
 - `crates/rite-lib/src/settings.rs` — the shared config file, which keeps keys it does not
   recognise so one writer cannot delete another's.

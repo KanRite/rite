@@ -117,6 +117,42 @@ assert "rite init registered the tickets repo" \
   bash -c "'${AMD}' deregister widgets-tickets | grep -q 'deregistered widgets-tickets'"
 assert "rite init registered the documents repo" \
   bash -c "'${AMD}' deregister widgets-documents | grep -q 'deregistered widgets-documents'"
+# Ticket 410: a second project joining a folder makes it a project group,
+# recorded in every board there; one project on its own is not a group.
+echo "project groups:"
+group_dir="$(mktemp -d)/crew"
+mkdir -p "${group_dir}"
+for repo in alpha-tickets alpha-documents beta-tickets beta-documents; do
+  ( cd "${group_dir}" && git init -q "${repo}" && cd "${repo}" \
+    && git config user.email t@t.co && git config user.name t )
+done
+( cd "${group_dir}" && "${AMD}" init alpha >/dev/null 2>&1 )
+assert "a folder with one project is not a project group" \
+  bash -c "! grep -q '^project-group' '${group_dir}/alpha-tickets/.settings'"
+assert "rite project group on one project says it isn't a group" \
+  bash -c "cd '${group_dir}' && '${AMD}' project group | grep -q \"isn't a project group\""
+assert "adding a second project says the group, named after the folder" \
+  bash -c "cd '${group_dir}' && '${AMD}' init beta 2>&1 | grep -q 'project group crew: recorded in alpha'"
+assert "...and records it in both boards" \
+  bash -c "grep -qx 'project-group = crew' '${group_dir}/alpha-tickets/.settings' \
+    && grep -qx 'project-group = crew' '${group_dir}/beta-tickets/.settings'"
+assert "...in a commit of its own on each board" \
+  bash -c "[ \"\$(git -C '${group_dir}/alpha-tickets' log -1 --format=%s)\" = 'chore: part of the project group crew (ticket 410)' ]"
+assert "running init again doesn't commit the group again" \
+  bash -c "cd '${group_dir}' && before=\"\$(git -C alpha-tickets rev-parse HEAD)\" \
+    && '${AMD}' init beta >/dev/null 2>&1 \
+    && [ \"\$(git -C alpha-tickets rev-parse HEAD)\" = \"\${before}\" ]"
+assert "rite project names the group" \
+  bash -c "cd '${group_dir}' && '${AMD}' project | grep -q '^project group crew:'"
+assert "a board that already names another group is never moved" \
+  bash -c "cd '${group_dir}' && sed -i 's/^project-group = crew/project-group = elsewhere/' alpha-tickets/.settings \
+    && ! '${AMD}' project group 2>&1 && '${AMD}' project group 2>&1 | grep -q 'never changes group'"
+assert "rite doctor flags a board whose group was changed by hand, and says how to fix it" \
+  bash -c "'${AMD}' doctor --plain 2>&1 | grep -q \"alpha says its project group is 'elsewhere'\" \
+    && '${AMD}' doctor --plain 2>&1 | grep -q 'rite project group'"
+for repo in alpha-tickets alpha-documents beta-tickets beta-documents; do
+  "${AMD}" deregister "${repo}" >/dev/null 2>&1
+done
 # Ticket 263: rite init brings an archived project back. With its clones
 # here (no origin, so no GitHub): archived turned off and both registered.
 ( cd "${plain_dir}/widgets-tickets" && printf 'archived = on\n' >> .settings \

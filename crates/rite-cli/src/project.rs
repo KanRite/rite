@@ -22,7 +22,10 @@ pub fn list() -> Result<()> {
     }
     let current = current_project::current(&dir);
     let width = projects.iter().map(|p| p.name.len()).max().unwrap_or(0);
-    println!("projects in {}:", dir.display());
+    match rite_lib::project_group::name_of(&dir) {
+        Some(group) => println!("project group {group}: {}", dir.display()),
+        None => println!("projects in {}:", dir.display()),
+    }
     for project in &projects {
         let marker = if current
             .as_deref()
@@ -176,6 +179,48 @@ pub fn archive(name: Option<String>, on: bool) -> Result<()> {
                 crate::init::register(&documents)?;
             }
         }
+    }
+    Ok(())
+}
+
+/// `rite project group`: record this folder as a project group in each of
+/// its boards, when it holds more than one project.
+pub fn group() -> Result<()> {
+    let dir = current_project::project_dir()?;
+    if rite_lib::project_group::name_of(&dir).is_none() {
+        println!(
+            "{} holds one project at most, so it isn't a project group",
+            dir.display()
+        );
+        return Ok(());
+    }
+    say_marked(&dir)?;
+    for (project, recorded) in rite_lib::project_group::out_of_step(&dir) {
+        eprintln!(
+            "warning: {project} still says its group is '{}'",
+            recorded.unwrap_or_default()
+        );
+    }
+    Ok(())
+}
+
+/// After `init`/`join` adds a project: when the folder now holds several,
+/// record the project group in each board and say so.
+pub fn mark_group(dir: &Path) -> Result<()> {
+    if rite_lib::project_group::name_of(dir).is_some() {
+        say_marked(dir)?;
+    }
+    Ok(())
+}
+
+fn say_marked(dir: &Path) -> Result<()> {
+    let marked = rite_lib::project_group::mark(dir)?;
+    let group = rite_lib::project_group::name_of(dir).unwrap_or_default();
+    if marked.is_empty() {
+        println!("project group {group}: every board already says so");
+    }
+    for entry in marked {
+        println!("project group {group}: recorded in {}", entry.project);
     }
     Ok(())
 }

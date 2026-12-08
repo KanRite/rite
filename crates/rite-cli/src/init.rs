@@ -70,6 +70,7 @@ pub fn run(project: String, local_only: bool, org: Option<String>) -> Result<()>
     if let Some(url) = git::remote_url(&documents) {
         println!("              {url}");
     }
+    crate::project::mark_group(&base)?;
     crate::project::keep_existing(&base, &project)
 }
 
