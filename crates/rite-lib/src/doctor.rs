@@ -1218,7 +1218,7 @@ mod tests {
         let findings = check(&fx.machine);
         assert!(not_ok(&findings).is_empty(), "{findings:#?}");
         // One ok line a check.
-        assert_eq!(findings.len(), 10);
+        assert_eq!(findings.len(), 11);
         assert_eq!(counts(&findings), (0, 0));
         assert!(fix(&fx.machine).unwrap().is_empty());
     }
