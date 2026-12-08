@@ -4118,7 +4118,7 @@ mod tests {
     }
 
     #[test]
-    fn the_pages_link_kinds_are_amd_libs() {
+    fn the_pages_link_kinds_are_rite_libs() {
         let lib: Vec<(&str, &str)> = rite_lib::links::LinkType::ALL
             .iter()
             .map(|kind| (kind.slug(), kind.label()))
@@ -4136,7 +4136,7 @@ mod tests {
     /// The page says why a repository and branch type don't go together
     /// exactly as rite-lib does (ticket 066), and agrees on `none`.
     #[test]
-    fn the_pages_pairing_rule_is_amd_libs() {
+    fn the_pages_pairing_rule_is_rite_libs() {
         assert_eq!(
             rite_ui_model::ticket::NO_BRANCH,
             rite_lib::branch::NO_BRANCH
@@ -4160,7 +4160,7 @@ mod tests {
     /// The tree rite-lib builds reads back as the page's own copy (ticket
     /// 214), field for field.
     #[test]
-    fn the_pages_tree_is_amd_libs() {
+    fn the_pages_tree_is_rite_libs() {
         use rite_lib::requires::{Edge, TreeNode};
         let node = |id: &str, edge: Edge, children: Vec<TreeNode>| TreeNode {
             id: id.into(),
@@ -4529,7 +4529,7 @@ mod tests {
     }
 
     #[test]
-    fn drags_move_tickets_the_way_amd_does() {
+    fn drags_move_tickets_the_way_rite_does() {
         let (_dir, project) = project();
         let a = new_ticket(&project, "A");
         let backlog = column(UiColumn::Backlog);
@@ -4636,7 +4636,7 @@ mod tests {
     }
 
     #[test]
-    fn templates_preview_and_save_through_amd_lib() {
+    fn templates_preview_and_save_through_rite_lib() {
         let (_dir, project) = project();
         let board = project.board("").unwrap();
         let built_in = template_of(board).unwrap();
@@ -4650,7 +4650,7 @@ mod tests {
     }
 
     #[test]
-    fn the_editor_writes_and_reads_several_people_as_amd_does() {
+    fn the_editor_writes_and_reads_several_people_as_rite_does() {
         let ticket = "---\nid: \"001\"\ntitle: \"T\"\nassignee: \"\"\n---\n\nbody\n";
         let people = vec!["Alex \"Al\" Morgan".to_string(), "Jo, Jr".to_string()];
         let mut fields =
@@ -4688,7 +4688,7 @@ mod tests {
     }
 
     #[test]
-    fn the_editor_derives_branch_names_as_amd_does() {
+    fn the_editor_derives_branch_names_as_rite_does() {
         for title in [
             "Crash on save",
             "Ünïcödé — títlé!",

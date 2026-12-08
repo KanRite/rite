@@ -78,7 +78,7 @@ pub fn title(default: Option<&str>) -> Result<String> {
 /// ticket behind.
 pub fn body(rendered: &str, editor: &OsStr) -> Result<String> {
     let mut file = tempfile::Builder::new()
-        .prefix("amd-")
+        .prefix("rite-")
         .suffix(".md")
         .tempfile()
         .context("creating a temporary file for the ticket")?;
