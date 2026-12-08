@@ -167,6 +167,7 @@ pub const GIT_VERSION: &str = "git-version";
 pub const GIT_SIGNING: &str = "git-signing";
 pub const REMOTE_RENAMED: &str = "remote-renamed";
 pub const CASE_TWINS: &str = "case-twin-folders";
+pub const PROJECT_GROUP: &str = "project-group";
 pub const STALE_LOCK: &str = "stale-lock";
 
 /// `my_work`'s keys, in the same shape (comma-separated folders).
@@ -221,6 +222,11 @@ pub fn check(machine: &Machine) -> Vec<Finding> {
         case_twins(&state),
         CASE_TWINS,
         "no project folder has a twin that differs only in case",
+    ));
+    out.extend(or_ok(
+        project_groups(&state),
+        PROJECT_GROUP,
+        "every folder of several projects is recorded as a project group, and none has been changed by hand",
     ));
     out.extend(or_ok(
         stale_locks(&state),
@@ -767,6 +773,39 @@ fn case_twins(state: &State) -> Vec<Finding> {
     out
 }
 
+/// Folders holding several projects that no board says are a project group
+/// (or whose boards disagree with the folder), and boards that say they are
+/// in a group the folder no longer is (ticket 410). Never fixed
+/// automatically: the setting is committed to each board, so it is the
+/// team's, not rite's own file.
+fn project_groups(state: &State) -> Vec<Finding> {
+    let mut parents: BTreeSet<PathBuf> = BTreeSet::new();
+    for entry in &state.registry.entries {
+        if let Some(parent) = entry.root.parent() {
+            parents.insert(parent.to_path_buf());
+        }
+    }
+    let mut out = Vec::new();
+    for parent in parents {
+        for (project, recorded) in crate::project_group::out_of_step(&parent) {
+            let said = match &recorded {
+                Some(group) => format!("says its project group is '{group}'"),
+                None => "doesn't say it is in a project group".to_string(),
+            };
+            out.push(
+                Finding::found(
+                    PROJECT_GROUP,
+                    Status::Warning,
+                    format!("{project} {said}, which doesn't match {}", parent.display()),
+                )
+                .because("a folder of several projects is a project group, named after the folder; riteui lists a group's projects together")
+                .by_hand(format!("run `rite project group` in {}", parent.display())),
+            );
+        }
+    }
+    out
+}
+
 /// Tickets whose lease is held by someone who isn't one of the project's
 /// users any more: nobody can release it but by breaking it. Boards with no
 /// users recorded are skipped; they haven't said who counts.
@@ -1179,7 +1218,7 @@ mod tests {
         let findings = check(&fx.machine);
         assert!(not_ok(&findings).is_empty(), "{findings:#?}");
         // One ok line a check.
-        assert_eq!(findings.len(), 10);
+        assert_eq!(findings.len(), 11);
         assert_eq!(counts(&findings), (0, 0));
         assert!(fix(&fx.machine).unwrap().is_empty());
     }

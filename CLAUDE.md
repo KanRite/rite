@@ -65,6 +65,13 @@ redundant. Their history is in git if it is ever wanted again.
   render, touching nothing) and `Draft::write` (file, child link, backlinks).
   That gap is what lets the CLI put the rendered ticket in `$EDITOR` before
   anything is written, while the desktop board writes what it already has.
+- `crates/rite-lib/src/project_group.rs` — project groups (ticket 410): a folder
+  holding several projects, each with its own board. The group is named after
+  the folder and recorded as `project-group` in every board's `.settings`
+  (`rite init`/`join` write it when a second project arrives, `rite project
+  group` for a folder that already had several); a board never changes group.
+  `rite doctor` flags a folder and its boards that disagree. Not to be
+  confused with `group.rs`'s epics and sprints.
 - `crates/rite-lib/src/group.rs` — epics and sprints: the folders a backlog is divided into.
 - `crates/rite-lib/src/settings.rs` — the shared config file, which keeps keys it does not
   recognise so one writer cannot delete another's.
@@ -856,14 +863,14 @@ redundant. Their history is in git if it is ever wanted again.
   inside a git repository (ticket 359: riteui started there looks beside
   that repository, so in the rite clone it could open the real
   kanrite-tickets); DIR defaults to `~/kanrite-demo`. `--open` starts
-  riteui on it, the one beside the `rite` that built it (`$AMD`, else the
+  riteui on it, the one beside the `rite` that built it (`$RITE`, else the
   installed one, else this clone's build; `$RITEUI` overrides), as do the
   commands it prints. Shellchecked in CI.
 - `SECURITY.md` (ticket 245): fixes in the latest 4.x only, reports
   privately through the Security tab's advisories, acknowledged within 7
   days; covers rite, `rite mcp`, riteui, `install.sh`/`rite-uninstall` and the
   release builds, not people's repositories or third-party tools.
-- `README.md`, `LICENSE` (MIT). The README is the pitch, features,
+- `README.md`, `LICENSE` and `NOTICE` (Apache-2.0). The README is the pitch, features,
   install (the curl line) and a quick start; **how to use everything is in
   `docs/user-guide.md`** (ticket 239), and building from source in
   `CONTRIBUTING.md`. A user-visible change updates the guide (and the

@@ -20,11 +20,11 @@
 # repository, so a demo inside the rite clone could open your real
 # kanrite-tickets instead.
 #
-# Which rite builds it: $AMD if given, else the installed one, else a build in
+# Which rite builds it: $RITE if given, else the installed one, else a build in
 # this clone. riteui is the one beside that rite ($RITEUI overrides), so to
-# look at a branch, build it and point AMD at the build:
+# look at a branch, build it and point RITE at the build:
 #
-#   cargo xtask build && AMD=target/debug/rite scripts/demo-board.sh --open
+#   cargo xtask build && RITE=target/debug/rite scripts/demo-board.sh --open
 set -euo pipefail
 
 OPEN=0
@@ -39,21 +39,21 @@ done
 DIR="${DIR:-${HOME}/kanrite-demo}"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Never a stale build over one you asked for.
-if [ -z "${AMD:-}" ]; then
-  AMD="$(command -v rite || true)"
-  [ -z "${AMD}" ] && [ -x "${SELF}/target/release/rite" ] && AMD="${SELF}/target/release/rite"
-  [ -z "${AMD}" ] && [ -x "${SELF}/target/debug/rite" ] && AMD="${SELF}/target/debug/rite"
+if [ -z "${RITE:-}" ]; then
+  RITE="$(command -v rite || true)"
+  [ -z "${RITE}" ] && [ -x "${SELF}/target/release/rite" ] && RITE="${SELF}/target/release/rite"
+  [ -z "${RITE}" ] && [ -x "${SELF}/target/debug/rite" ] && RITE="${SELF}/target/debug/rite"
 fi
-[ -n "${AMD}" ] || { echo "rite not found: install it, or build it here first" >&2; exit 1; }
-AMD="$(cd "$(dirname "${AMD}")" && pwd)/$(basename "${AMD}")"
+[ -n "${RITE}" ] || { echo "rite not found: install it, or build it here first" >&2; exit 1; }
+RITE="$(cd "$(dirname "${RITE}")" && pwd)/$(basename "${RITE}")"
 if [ -z "${RITEUI:-}" ]; then
-  if [ -x "$(dirname "${AMD}")/riteui" ]; then
-    RITEUI="$(dirname "${AMD}")/riteui"
+  if [ -x "$(dirname "${RITE}")/riteui" ]; then
+    RITEUI="$(dirname "${RITE}")/riteui"
   else
     RITEUI="$(command -v riteui || true)"
   fi
 fi
-[ "${OPEN}" = 0 ] || [ -n "${RITEUI}" ] || { echo "riteui not found beside ${AMD} or on the PATH; set RITEUI" >&2; exit 1; }
+[ "${OPEN}" = 0 ] || [ -n "${RITEUI}" ] || { echo "riteui not found beside ${RITE} or on the PATH; set RITEUI" >&2; exit 1; }
 
 # The nearest folder that exists at or above DIR's parent: is it in a repository?
 probe="$(dirname "${DIR}")"
@@ -85,7 +85,7 @@ git -C "${DIR}/acme-web" commit -q --allow-empty -m "Storefront"
 git -C "${DIR}/acme-api" commit -q --allow-empty -m "Orders API"
 
 cd "${DIR}/acme-tickets"
-rite() { "${AMD}" "$@" >/dev/null 2>&1; }
+rite() { "${RITE}" "$@" >/dev/null 2>&1; }
 # Records what's staged, if anything: rite has usually done it already.
 save() { git diff --cached --quiet || git commit -q -m "$1"; }
 rite init acme --local-only
@@ -102,7 +102,7 @@ git add .settings && save "Team and tags"
 
 # new TITLE [rite new options...] — prints the new ticket's number.
 new() {
-  "${AMD}" new "$@" --no-edit 2>/dev/null | sed -n 's#^created backlog/\([0-9]*\)-.*#\1#p'
+  "${RITE}" new "$@" --no-edit 2>/dev/null | sed -n 's#^created backlog/\([0-9]*\)-.*#\1#p'
 }
 # note ID TEXT — puts TEXT under the ticket's Notes heading.
 note() {
@@ -344,7 +344,7 @@ rite shared-documents acme-handbook
 cat <<EOF
 Demo board ready: ${DIR}
   desktop board:  cd "${DIR}" && XDG_CONFIG_HOME="${DIR}/config" ${RITEUI:-riteui}
-  command line:   cd "${DIR}/acme-tickets" && XDG_CONFIG_HOME="${DIR}/config" ${AMD} board
+  command line:   cd "${DIR}/acme-tickets" && XDG_CONFIG_HOME="${DIR}/config" ${RITE} board
 Rebuild any time:  $0 "${DIR}"
 EOF
 if [ "${OPEN}" = 1 ]; then
