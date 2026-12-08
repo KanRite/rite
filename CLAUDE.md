@@ -863,7 +863,7 @@ redundant. Their history is in git if it is ever wanted again.
   inside a git repository (ticket 359: riteui started there looks beside
   that repository, so in the rite clone it could open the real
   kanrite-tickets); DIR defaults to `~/kanrite-demo`. `--open` starts
-  riteui on it, the one beside the `rite` that built it (`$AMD`, else the
+  riteui on it, the one beside the `rite` that built it (`$RITE`, else the
   installed one, else this clone's build; `$RITEUI` overrides), as do the
   commands it prints. Shellchecked in CI.
 - `SECURITY.md` (ticket 245): fixes in the latest 4.x only, reports
