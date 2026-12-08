@@ -105,6 +105,7 @@ pub fn run(project: String, org: Option<String>) -> Result<()> {
     if !added {
         println!("(you were already one of its users)");
     }
+    crate::project::mark_group(&base)?;
     crate::project::keep_existing(&base, &project)
 }
 

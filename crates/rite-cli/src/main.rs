@@ -274,7 +274,9 @@ enum Cmd {
     ///
     /// Creates or connects {project}-tickets and {project}-documents (a new
     /// one holds the project's CLAUDE.md), writes a CLAUDE.md beside them
-    /// importing it, and records you as one of the project's users
+    /// importing it, and records you as one of the project's users. A second
+    /// project in a folder makes it a project group (each project keeps its
+    /// own board), recorded in every board there
     Init {
         /// The project's declared identity — cannot be changed once set
         #[arg(value_name = "PROJECT")]
@@ -305,7 +307,8 @@ enum Cmd {
     ///
     /// Shows which one rite uses; `rite project use <name>` switches, and
     /// `rite project archive [name]` puts one away for good (`rite init
-    /// <name>` brings it back)
+    /// <name>` brings it back). A folder of several projects is a project
+    /// group; `rite project group` records it in each board
     Project {
         #[command(subcommand)]
         action: Option<ProjectAction>,
@@ -1348,6 +1351,11 @@ enum ProjectAction {
         #[arg(value_name = "NAME")]
         name: Option<String>,
     },
+    /// Record this folder as a project group: several projects side by
+    /// side, each with its own board. `rite init` does it when a second
+    /// project joins a folder; this does it for a folder that already holds
+    /// several. Written to every board's `.settings` and committed
+    Group,
     /// Archive a project that's no longer maintained: committed for the
     /// whole team, its repositories archived on GitHub (`gh repo archive`:
     /// tickets, documents and every declared one), and taken off rite on
@@ -1574,6 +1582,7 @@ fn run() -> Result<()> {
         return match action {
             None => project::list(),
             Some(ProjectAction::Use { name }) => project::use_project(name),
+            Some(ProjectAction::Group) => project::group(),
             Some(ProjectAction::Archive { name, .. }) => project::archive(name, true),
             Some(ProjectAction::Unarchive { name, .. }) => project::archive(name, false),
         };

@@ -56,6 +56,10 @@
 //!   where — is `registry.rs`'s job, per-machine and never shared. A name
 //!   declared here with no matching local registry entry is what `riteui`
 //!   shows greyed out.
+//! - `project-group`: the name of the project group this board is in (ticket
+//!   410): a folder holding several projects, each with its own board. The
+//!   name is the folder's name; it is written when a second project joins the
+//!   folder, in every board there, and a board never changes group.
 //! - `users`: the people on this project (ticket 088), in git's own
 //!   identity shape — `Name <email>, Name <email>`. `rite join` adds the
 //!   joining user. Like every setting, it's on the direct-push path, so a
@@ -100,6 +104,7 @@ const NEW_TICKETS: &str = "new-tickets";
 /// Doing's WIP limit when nobody has set one.
 pub const DEFAULT_WIP_LIMIT: u32 = 2;
 const REPOS: &str = "repos";
+const PROJECT_GROUP: &str = "project-group";
 const AUTO_COMMIT: &str = "commit";
 const USERS: &str = "users";
 const ADMINS: &str = "admins";
@@ -315,6 +320,34 @@ impl BoardSettings {
         }
         self.config.set(PROJECT, name);
         Ok(())
+    }
+
+    /// The project group this board belongs to: the name of the folder that
+    /// holds several projects (ticket 410). `None` for a project on its own.
+    pub fn project_group(&self) -> Option<&str> {
+        self.config
+            .get(PROJECT_GROUP)
+            .filter(|name| !name.is_empty())
+    }
+
+    /// Puts this board in the project group `name`. Returns whether it
+    /// changed anything. Setting the group it is already in is a no-op;
+    /// naming a different one is refused, as a board's project is: a group
+    /// is fixed when it is created.
+    pub fn set_project_group(&mut self, name: &str) -> Result<bool> {
+        if name.trim().is_empty() || name.contains(['\n', '=']) {
+            bail!("'{name}' can't be a project group's name");
+        }
+        if let Some(existing) = self.project_group() {
+            if crate::names::same(existing, name) {
+                return Ok(false);
+            }
+            bail!(
+                "this board is already in the project group '{existing}' and cannot move to '{name}'"
+            );
+        }
+        self.config.set(PROJECT_GROUP, name);
+        Ok(true)
     }
 
     /// The id counter as a board from before ticket 150 kept it here. It

@@ -128,7 +128,7 @@ straight away. The riteui it opens is the one beside the `rite` that
 built it, so to look at your branch:
 
 ```bash
-cargo xtask build && AMD=target/debug/rite scripts/demo-board.sh --open
+cargo xtask build && RITE=target/debug/rite scripts/demo-board.sh --open
 ```
 
 ## Maintainers
