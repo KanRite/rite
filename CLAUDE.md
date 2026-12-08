@@ -863,7 +863,7 @@ redundant. Their history is in git if it is ever wanted again.
   privately through the Security tab's advisories, acknowledged within 7
   days; covers rite, `rite mcp`, riteui, `install.sh`/`rite-uninstall` and the
   release builds, not people's repositories or third-party tools.
-- `README.md`, `LICENSE` (MIT). The README is the pitch, features,
+- `README.md`, `LICENSE` and `NOTICE` (Apache-2.0). The README is the pitch, features,
   install (the curl line) and a quick start; **how to use everything is in
   `docs/user-guide.md`** (ticket 239), and building from source in
   `CONTRIBUTING.md`. A user-visible change updates the guide (and the
