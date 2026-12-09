@@ -852,6 +852,13 @@ branch to tell by. It never touches the repository on the server, or anyone
 else's machine: they keep their clones, and `rite clone` no longer offers it.
 `rite deregister acme-api` still works, as `--unregister`.
 
+In a folder that holds several projects, run from a code repository with no
+board of its own, `rite register` and `rite deregister` use the project whose
+board already declares that repository, without asking. When no board does
+(a first registration), rite asks which project in a terminal, or refuses
+and lists them; when two do, it refuses and names them. `--project <name>`
+always says outright.
+
 Where each repository is cloned is kept per machine, one path per line in
 `~/.config/kanrite/repos`; which repositories the project has is shared.
 A repository can also have a board of its own (a `tasks/` in it); its
@@ -908,6 +915,10 @@ It checks:
   only**: unlike `rite register`, nothing is committed or pushed. If you had
   hidden it, it stays hidden; `rite mine --unhide <project>` shows it again.
   Archived projects and boards under the temporary folder are left out.
+- **A repository declared by two projects of one project group**: a warning
+  naming both. `rite register` can't tell which project the clone belongs to,
+  so take it off all but one with `rite register --unregister <repo> --project
+  <name>`. Never fixed for you, since each board's list is the team's.
 - **Declared repositories cloned beside the project but not registered.**
 - **Leftovers**: entries in `ui.hidden-projects`, `ui.folded-graphs` and
   `project-trust` for folders that are gone. They do nothing; `--fix`

@@ -788,8 +788,10 @@ enum Cmd {
         path: Option<String>,
         /// The project to declare it on (default: the board you're in, else
         /// the folder's project). In a folder holding several projects,
-        /// outside a board, rite asks before using the current one, since
-        /// that's a team-wide change, and refuses without a terminal
+        /// outside a board, the project whose board already declares the
+        /// repository is used; if none does, rite asks before using the
+        /// current one, since that's a team-wide change, and refuses without
+        /// a terminal (or when several declare it)
         #[arg(long, value_name = "NAME")]
         project: Option<String>,
         /// Take the named repository off the project's declared list, for
@@ -825,8 +827,10 @@ enum Cmd {
         name: String,
         /// The project to take it off (default: the board you're in, else
         /// the folder's project). In a folder holding several projects,
-        /// outside a board, rite asks before using the current one, since
-        /// that's a team-wide change, and refuses without a terminal
+        /// outside a board, the project whose board already declares the
+        /// repository is used; if none does, rite asks before using the
+        /// current one, since that's a team-wide change, and refuses without
+        /// a terminal (or when several declare it)
         #[arg(long, value_name = "NAME")]
         project: Option<String>,
     },
@@ -3797,10 +3801,13 @@ fn cmd_unregister(board: &Board, name: &str) -> Result<()> {
 
 /// Which project's board `rite register` declares on (ticket 103). Normally
 /// the board you're in, as for any command. But from a repository with no
-/// board of its own, in a folder holding several projects, that board is
-/// whichever `.current-project` names — easy to get wrong, and the result
-/// is a team-wide declaration on the wrong project. So there it asks
-/// first, in a terminal, and refuses without one, naming the fixes.
+/// board of its own, in a folder holding several projects, that board used
+/// to be whichever `.current-project` names — easy to get wrong, and the
+/// result is a team-wide declaration on the wrong project. So there (ticket
+/// 410) the board that already declares the repository decides, with no
+/// question; two that do refuse, naming them. Only a repository nobody
+/// declares yet falls back to asking first, in a terminal, and refusing
+/// without one, naming the fixes.
 /// `--project` always says outright. `removing` is the repository being
 /// taken off (`deregister`, `register --remove`), which the question names.
 fn register_board(
@@ -3826,11 +3833,6 @@ fn register_board(
         return ensure_board();
     }
 
-    let board = ensure_board()?;
-    let current = board_settings::load(&board)
-        .project()
-        .map(str::to_string)
-        .unwrap_or_else(|| rite_lib::current_project::project_name(board.repo_root()));
     let repo_name = match removing {
         Some(name) => name.to_string(),
         None => {
@@ -3846,6 +3848,32 @@ fn register_board(
                 .unwrap_or_default()
         }
     };
+    // A board that already declares the repository says which project it
+    // belongs to (ticket 410), so there is nothing to guess or to ask. This
+    // runs before `ensure_board()`, which fails as ambiguous when no project
+    // is current.
+    let declaring = rite_lib::project_group::declared_by(&dir, &repo_name);
+    match declaring.as_slice() {
+        [only] => return Ok(Board::in_repo(&only.tickets)),
+        [] => {}
+        several => {
+            let names: Vec<&str> = several.iter().map(|p| p.name.as_str()).collect();
+            bail!(
+                "{repo_name} is declared by {} projects here ({}): pass --project <name> to say \
+                 which one, and take it off the others with `rite register --unregister \
+                 {repo_name} --project <other>`",
+                names.len(),
+                names.join(", ")
+            );
+        }
+    }
+
+    let board = ensure_board()?;
+    let current = board_settings::load(&board)
+        .project()
+        .map(str::to_string)
+        .unwrap_or_else(|| rite_lib::current_project::project_name(board.repo_root()));
+    let everyone: Vec<&str> = projects.iter().map(|p| p.name.as_str()).collect();
     let hint = projects
         .iter()
         .find(|p| p.name != current && repo_name.starts_with(&p.name))
@@ -3866,10 +3894,11 @@ fn register_board(
         bail!("{refused}");
     }
     bail!(
-        "{repo_name} would be {would} project '{current}', this folder's current project, \
-         and this folder holds {} projects — pass --project <name>, run it from \
-         <name>-tickets, or `rite project use <name>` first{hint}",
-        projects.len()
+        "no project declares {repo_name} yet, and it would be {would} project '{current}', \
+         this folder's current project, and this folder holds {} projects ({}) — pass \
+         --project <name>, run it from <name>-tickets, or `rite project use <name>` first{hint}",
+        projects.len(),
+        everyone.join(", ")
     )
 }
 

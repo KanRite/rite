@@ -70,8 +70,11 @@ redundant. Their history is in git if it is ever wanted again.
   the folder and recorded as `project-group` in every board's `.settings`
   (`rite init`/`join` write it when a second project arrives, `rite project
   group` for a folder that already had several); a board never changes group.
-  `rite doctor` flags a folder and its boards that disagree. Not to be
-  confused with `group.rs`'s epics and sprints.
+  `rite doctor` flags a folder and its boards that disagree. `declared_by(dir,
+  repo)` is the projects whose board declares a repository (what `rite register`
+  reads; nothing is stored in the machine registry) and `declared_twice(dir)`
+  the repositories two boards of one group both declare (doctor's
+  `declared-twice` warning). Not to be confused with `group.rs`'s epics and sprints.
 - `crates/rite-lib/src/group.rs` — epics and sprints: the folders a backlog is divided into.
 - `crates/rite-lib/src/settings.rs` — the shared config file, which keeps keys it does not
   recognise so one writer cannot delete another's.
@@ -1816,9 +1819,14 @@ project, into one `riteui` window:
 - **Which project `rite register` declares on** (ticket 103,
   `register_board` in `main.rs`): normally the board you're in. From a
   repository with no board of its own, in a folder holding several
-  projects, that's whichever `.current-project` names, so it **asks** in a
-  terminal ("Register X with project P (this folder's current project)?")
-  and **refuses** without one, naming the fixes. It hints `--project Y` when
+  projects, **the board that already declares the repository decides**
+  (ticket 410, `project_group::declared_by`, before `ensure_board()`, which
+  fails as ambiguous with no current project): one declarer is used without
+  a question, two or more refuse naming them. Only a repository nobody
+  declares yet falls back to whichever `.current-project` names, so it
+  **asks** in a terminal ("Register X with project P (this folder's current
+  project)?") and **refuses** without one, naming the fixes and listing the
+  folder's projects. It hints `--project Y` when
   the repo's name starts with another project's name. `--project <name>`
   always says outright. `deregister` (and `register --unregister`/`--remove`) go through
   the same check, worded "Take X off project P?" (ticket 120).
