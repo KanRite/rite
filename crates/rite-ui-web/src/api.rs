@@ -1628,3 +1628,14 @@ struct DaysArgs {
 pub async fn set_stats_days(days: u32) -> Result<(), String> {
     call("set_stats_days", &DaysArgs { days }).await
 }
+
+#[derive(Serialize)]
+struct GroupArgs<'a> {
+    group: &'a str,
+}
+
+/// Narrows the landing page's project list to a project group (ticket 410),
+/// or to every project with an empty name; remembered on this machine.
+pub async fn set_group_filter(group: &str) -> Result<(), String> {
+    call("set_group_filter", &GroupArgs { group }).await
+}

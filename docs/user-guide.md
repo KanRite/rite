@@ -492,6 +492,14 @@ disagree.
   graphs away (▸ opens them), remembered on this machine. **⌂ Home** in a board's header comes back. "You" is git's
   identity in each project's own repository, so a different email per
   organisation works.
+- **Project groups**: a folder holding several projects, each with its own
+  board, is a project group, named after the folder. When there is one, a
+  select beside the statistics period under **Projects** narrows the list
+  to a group (**All projects** brings back the rest), remembered on this
+  machine. A project on its own folder is a plain project, not a group of
+  one, and shows only under All projects. My work is never narrowed. The
+  top bar's project select lists each group under its folder's name. Inside
+  a project, the header's project select lists the group's projects.
 - **A project summary** under the top bar's buttons: the first paragraph of
   the current project's documents `README.md`, so a team can say in a line
   what the project is. Nothing shows when there isn't one.

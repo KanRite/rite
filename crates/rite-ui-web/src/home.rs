@@ -64,7 +64,7 @@ pub fn HomeView(home: RwSignal<Option<Result<Home, String>>>) -> impl IntoView {
                             include_unassigned=h.include_unassigned
                             home=home
                         />
-                        <Projects projects=h.projects.clone() home=home stats_days=h.stats_days />
+                        <Projects projects=h.projects.clone() home=home stats_days=h.stats_days group=h.group.clone() />
                     }
                         .into_any()
                 }
@@ -179,13 +179,11 @@ pub fn HomeBar() -> impl IntoView {
             <Show when=move || current().is_none()>
                 <option value="" selected=true>"Choose a project"</option>
             </Show>
-            <For
-                each=move || data().map(|h| h.projects).unwrap_or_default()
-                // Archiving changes the label, so it's part of the key.
-                key=|p| (p.root.clone(), p.archived)
-                let:p
-            >
-                {
+            // Projects on their own first, then each project group under its
+            // folder's name (ticket 410).
+            {move || {
+                let projects = data().map(|h| h.projects).unwrap_or_default();
+                let option = move |p: HomeProject| {
                     let root = p.root.clone();
                     let selected = move || current().is_some_and(|c| rite_ui_model::same_path(&c.root, &root));
                     let name = rite_ui_model::shown_name(&p.name, &p.shown).to_string();
@@ -197,8 +195,21 @@ pub fn HomeBar() -> impl IntoView {
                         name
                     };
                     view! { <option value=p.root.clone() selected=selected disabled=p.broken.is_some()>{label}</option> }
-                }
-            </For>
+                };
+                let alone: Vec<HomeProject> = projects.iter().filter(|p| p.group.is_none()).cloned().collect();
+                let grouped = rite_ui_model::groups(&projects)
+                    .into_iter()
+                    .map(|g| {
+                        let members: Vec<HomeProject> = projects
+                            .iter()
+                            .filter(|p| p.group.as_deref().is_some_and(|pg| rite_ui_model::same_name(pg, &g)))
+                            .cloned()
+                            .collect();
+                        view! { <optgroup label=g>{members.into_iter().map(option).collect_view()}</optgroup> }
+                    })
+                    .collect_view();
+                view! { {alone.into_iter().map(option).collect_view()} {grouped} }
+            }}
         </select>
         // Its board, as clicking its name under Projects does (ticket 172).
         <button
@@ -430,6 +441,7 @@ fn Projects(
     projects: Vec<HomeProject>,
     home: RwSignal<Option<Result<Home, String>>>,
     stats_days: u32,
+    group: String,
 ) -> impl IntoView {
     let ctx = Ctx::get();
     // The statistics' period (ticket 233), remembered on this machine.
@@ -457,9 +469,36 @@ fn Projects(
         .collect();
     // An archived project is no longer maintained (ticket 263): not shown.
     let rows: Vec<_> = rows.into_iter().filter(|(p, _)| !p.archived).collect();
-    let (shown, hidden): (Vec<_>, Vec<_>) = rows.into_iter().partition(|(p, _)| !p.hidden);
+    // The project group the list is narrowed to (ticket 410), remembered on
+    // this machine. A project on its own is in no group, so it shows only
+    // while every project does.
+    let group = RwSignal::new(group);
+    let group_names = rite_ui_model::groups(&projects);
+    let pick_group = move |name: String| {
+        group.set(name.clone());
+        spawn_local(async move {
+            if let Err(e) = api::set_group_filter(&name).await {
+                ctx.error.set(Some(e));
+            }
+        });
+    };
+    // Stored, so the closures below stay `Copy` and each can be called again
+    // whenever the group changes.
+    let rows = StoredValue::new(rows);
+    let all = StoredValue::new(projects.clone());
+    let listed = move |hidden: bool| -> Vec<(HomeProject, bool)> {
+        let chosen = group.get();
+        rows.with_value(|rows| {
+            all.with_value(|all| {
+                rows.iter()
+                    .filter(|(p, _)| p.hidden == hidden && rite_ui_model::in_group(p, &chosen, all))
+                    .cloned()
+                    .collect()
+            })
+        })
+    };
     let show_hidden = RwSignal::new(false);
-    let hidden_count = hidden.len();
+    let hidden_count = move || listed(true).len();
     let toggle = move |root: String, hide: bool| {
         spawn_local(async move {
             match api::set_project_hidden(&root, hide).await {
@@ -519,6 +558,45 @@ fn Projects(
         <section aria-labelledby="projects" class="flex flex-col gap-2">
             <div class="flex items-center gap-3">
                 <h2 id="projects" class="flex-1 text-lg font-semibold">"Projects"</h2>
+                {(!group_names.is_empty()).then(|| {
+                    let names = group_names.clone();
+                    let known = group_names.clone();
+                    view! {
+                        // A folder holding several projects is a project group
+                        // (ticket 410). One group, or every project.
+                        <select
+                            class="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs appearance-none dark:border-slate-600 dark:bg-slate-800"
+                            aria-label="Project group"
+                            title="Show only the projects in one project group (a folder holding several projects)"
+                            on:change=move |ev| pick_group(event_target_value(&ev))
+                        >
+                            <option
+                                value=""
+                                selected=move || {
+                                    let chosen = group.get();
+                                    !known.iter().any(|g| rite_ui_model::same_name(g, &chosen))
+                                }
+                            >
+                                "All projects"
+                            </option>
+                            {names
+                                .into_iter()
+                                .map(|g| {
+                                    let value = g.clone();
+                                    let label = g.clone();
+                                    view! {
+                                        <option
+                                            value=g
+                                            selected=move || rite_ui_model::same_name(&group.get(), &value)
+                                        >
+                                            {label}
+                                        </option>
+                                    }
+                                })
+                                .collect_view()}
+                        </select>
+                    }
+                })}
                 <div role="group" aria-label="Statistics period" class="flex overflow-hidden rounded border border-slate-300 text-xs dark:border-slate-600">
                     {[7u32, 30, 90]
                         .into_iter()
@@ -544,19 +622,23 @@ fn Projects(
                         .collect_view()}
                 </div>
             </div>
-            <ul class="flex flex-col gap-1.5">{shown.into_iter().map(row).collect_view()}</ul>
-            <Show when=move || { hidden_count > 0 }>
+            <ul class="flex flex-col gap-1.5">
+                {move || listed(false).into_iter().map(row).collect_view()}
+            </ul>
+            <Show when=move || { hidden_count() > 0 }>
                 <button
                     type="button"
                     class="self-start text-sm text-slate-500 hover:underline"
                     aria-expanded=move || show_hidden.get().to_string()
                     on:click=move |_| show_hidden.update(|s| *s = !*s)
                 >
-                    {move || format!("{} Hidden ({hidden_count})", if show_hidden.get() { "▾" } else { "▸" })}
+                    {move || format!("{} Hidden ({})", if show_hidden.get() { "▾" } else { "▸" }, hidden_count())}
                 </button>
             </Show>
             <Show when=move || show_hidden.get()>
-                <ul class="flex flex-col gap-1.5 opacity-80">{hidden.clone().into_iter().map(row).collect_view()}</ul>
+                <ul class="flex flex-col gap-1.5 opacity-80">
+                    {move || listed(true).into_iter().map(row).collect_view()}
+                </ul>
             </Show>
         </section>
     }

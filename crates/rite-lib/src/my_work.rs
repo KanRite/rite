@@ -24,6 +24,7 @@
 //! Hiding a project is never undone by rite (ticket 263): its TRIAGE
 //! tickets and work to pick are still listed, but the project stays hidden.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -41,6 +42,9 @@ pub(crate) const HIDDEN: &str = "ui.hidden-projects";
 pub(crate) const FOLDED: &str = "ui.folded-graphs";
 /// Whether work to pick includes unassigned tickets (ticket 160).
 const UNASSIGNED: &str = "ui.include-unassigned";
+/// The project group the landing page's project list is narrowed to (ticket
+/// 410), by the folder's name; empty is every project.
+const GROUP: &str = "ui.group";
 
 /// One project on this machine.
 #[derive(Clone, Debug, Serialize)]
@@ -52,6 +56,10 @@ pub struct Project {
     pub root: PathBuf,
     /// The folder holding its repositories.
     pub dir: PathBuf,
+    /// The project group its folder is (ticket 410): the folder's name when
+    /// it holds more than one project, else none. A single project is a
+    /// plain project, not a group of one.
+    pub group: Option<String>,
     /// Left out of My work by you (`ui.hidden-projects`).
     pub hidden: bool,
     /// Archived for everyone (ticket 157): never in My work or work to pick.
@@ -155,16 +163,32 @@ pub fn projects() -> Vec<Project> {
 }
 
 fn projects_in(registry: &Registry, hidden: &[PathBuf]) -> Vec<Project> {
-    let temp = std::env::temp_dir();
+    projects_outside(registry, hidden, &std::env::temp_dir())
+}
+
+/// `projects_in`, leaving out the boards under `temp`.
+fn projects_outside(registry: &Registry, hidden: &[PathBuf], temp: &Path) -> Vec<Project> {
+    // Whether a folder is a project group is a look at the disk, so once per
+    // folder however many of its projects are registered.
+    let mut groups: BTreeMap<PathBuf, Option<String>> = BTreeMap::new();
     let mut out: Vec<Project> = registry
         .entries
         .iter()
         .filter(|e| e.has_board())
-        .filter(|e| !is_scratch(&e.root, &temp))
-        .map(|e| Project {
+        .filter(|e| !is_scratch(&e.root, temp))
+        .map(|e| {
+            let dir = registry::project_dir_of(&e.root);
+            let group = groups
+                .entry(dir.clone())
+                .or_insert_with(|| crate::project_group::name_of(&dir))
+                .clone();
+            (e, dir, group)
+        })
+        .map(|(e, dir, group)| Project {
             name: current_project::project_name(&e.root),
             shown: current_project::shown_name(&e.root),
-            dir: registry::project_dir_of(&e.root),
+            dir,
+            group,
             hidden: hidden.iter().any(|h| h == &e.root),
             archived: crate::archive::is_archived(&Board::in_repo(&e.root)),
             broken: (!crate::git::is_repo_dir(&e.root)).then(|| crate::git::not_a_repo(&e.root)),
@@ -197,6 +221,34 @@ pub fn hidden() -> Vec<PathBuf> {
 /// own config on this machine; nothing is committed.
 pub fn set_hidden(root: &Path, hide: bool) -> anyhow::Result<()> {
     set_path(HIDDEN, root, hide)
+}
+
+/// The project group the landing page is narrowed to (`ui.group`, ticket
+/// 410), empty for every project.
+pub fn group_filter() -> String {
+    group_in(&Config::load())
+}
+
+fn group_in(config: &Config) -> String {
+    config.get(GROUP).unwrap_or_default().trim().to_string()
+}
+
+/// Narrows the landing page's project list to a project group, or to every
+/// project with an empty name. Saved in your own config on this machine;
+/// nothing is committed.
+pub fn set_group_filter(group: &str) -> anyhow::Result<()> {
+    let mut config = Config::load();
+    set_group_in(&mut config, group);
+    config.save()
+}
+
+fn set_group_in(config: &mut Config, group: &str) {
+    let group = group.trim();
+    if group.is_empty() {
+        config.remove(GROUP);
+    } else {
+        config.set(GROUP, group);
+    }
 }
 
 /// The projects whose sprint graphs are folded on the landing page (ticket
@@ -691,6 +743,53 @@ mod tests {
             me,
             true
         ));
+    }
+
+    fn board(dir: &Path, name: &str) -> PathBuf {
+        let repo = dir.join(name);
+        crate::git::fake_repo(&repo);
+        std::fs::create_dir_all(repo.join("tasks/backlog")).unwrap();
+        repo
+    }
+
+    #[test]
+    fn a_folder_of_several_projects_is_their_group_and_a_lone_project_is_plain() {
+        let root = tempfile::tempdir().unwrap();
+        let team = root.path().join("team");
+        let solo = root.path().join("solo");
+        let boards = [
+            board(&team, "acme-tickets"),
+            board(&team, "beta-tickets"),
+            board(&solo, "gamma-tickets"),
+        ];
+        let mut registry = Registry::default();
+        for b in &boards {
+            registry.add(b).unwrap();
+        }
+        let found = projects_outside(&registry, &[], Path::new("/nowhere"));
+        let groups: Vec<(&str, Option<&str>)> = found
+            .iter()
+            .map(|p| (p.name.as_str(), p.group.as_deref()))
+            .collect();
+        assert_eq!(
+            groups,
+            [
+                ("acme", Some("team")),
+                ("beta", Some("team")),
+                ("gamma", None)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_group_filter_is_kept_in_the_config_and_cleared_when_empty() {
+        let mut config = Config::default();
+        assert_eq!(group_in(&config), "");
+        set_group_in(&mut config, " team ");
+        assert_eq!(group_in(&config), "team");
+        set_group_in(&mut config, "");
+        assert_eq!(group_in(&config), "");
+        assert!(config.get(GROUP).is_none());
     }
 
     #[test]

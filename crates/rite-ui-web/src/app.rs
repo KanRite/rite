@@ -1303,6 +1303,14 @@ fn ProjectSwitcher(project: impl Fn() -> String + Send + Sync + Copy + 'static) 
         spawn_local(async move {
             match api::use_project(&name).await {
                 Ok(board) => {
+                    // Another project in the folder has its own repositories
+                    // (ticket 410): a filter on one of the last project's
+                    // would show nothing here.
+                    if let Some(about) = ctx.about.get_untracked()
+                        && !board.ticket_repos.iter().any(|r| r.name == about)
+                    {
+                        ctx.about.set(None);
+                    }
                     ctx.board.set(Some(board));
                     ctx.document.set(None);
                     ctx.error.set(None);

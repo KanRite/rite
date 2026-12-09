@@ -2245,6 +2245,18 @@ Invocation model by major (breaking changes):
   always opens on it (`Ctx.view`: `View::Home`/`View::Board`). The `home`
   command returns `rite_ui_model::Home` (My work from `rite_lib::my_work`,
   and the projects); `set_project_hidden` flips `ui.hidden-projects`.
+  **Project groups** (ticket 410): `my_work::Project.group` is the folder's
+  name when it holds several projects (`project_group::name_of`, looked up
+  once per folder), `HomeProject.group` carries it, and `Home.group` is
+  the landing page's choice, `ui.group` in your own config
+  (`my_work::{group_filter, set_group_filter}`, command `set_group_filter`).
+  The Projects heading's group select (shown only when a group exists)
+  narrows the list with `rite_ui_model::in_group`: a choice that no longer
+  names a group lists every project, so nothing is hidden by it; My work is
+  never narrowed. The top bar's project select puts each group in an
+  `<optgroup>`. The board's own project select is unchanged
+  (`Board.projects` is already the board's folder); switching project
+  clears the repository filter when the new project doesn't have it.
   Opening a project or a work item reuses `set_tasks_dir` (which also
   remembers it as `ui.board`), then `open_ticket`. On Home the header
   hides New ticket, Admin and the filter bar, and ↻ reloads Home; on a
