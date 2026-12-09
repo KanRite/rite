@@ -71,6 +71,45 @@ pub fn mark(dir: &Path) -> Result<Vec<Marked>> {
     Ok(changed)
 }
 
+/// The projects in `dir` whose board declares `repo` in its `repos` setting
+/// (ticket 410). The board is the team's record of which project a clone
+/// belongs to, so `rite register` reads it instead of guessing from the
+/// current project, and nothing about it is stored on this machine.
+pub fn declared_by(dir: &Path, repo: &str) -> Vec<current_project::ProjectEntry> {
+    current_project::projects(dir)
+        .into_iter()
+        .filter(|project| {
+            board_settings::load(&Board::in_repo(&project.tickets))
+                .repos()
+                .iter()
+                .any(|declared| crate::names::same(declared, repo))
+        })
+        .collect()
+}
+
+/// Repositories that two or more boards in `dir` declare, each with the
+/// projects declaring it, by repository name. Only a project group can have
+/// one: a folder with a single project has nothing to clash with.
+pub fn declared_twice(dir: &Path) -> Vec<(String, Vec<String>)> {
+    if name_of(dir).is_none() {
+        return Vec::new();
+    }
+    let mut by_repo: Vec<(String, Vec<String>)> = Vec::new();
+    for project in current_project::projects(dir) {
+        for repo in board_settings::load(&Board::in_repo(&project.tickets)).repos() {
+            match by_repo
+                .iter_mut()
+                .find(|(seen, _)| crate::names::same(seen, &repo))
+            {
+                Some((_, projects)) => projects.push(project.name.clone()),
+                None => by_repo.push((repo, vec![project.name.clone()])),
+            }
+        }
+    }
+    by_repo.retain(|(_, projects)| projects.len() > 1);
+    by_repo
+}
+
 /// Boards in `dir` whose recorded group does not match the folder: a group
 /// changed by hand, or a folder that became one without being marked.
 pub fn out_of_step(dir: &Path) -> Vec<(String, Option<String>)> {
@@ -157,6 +196,56 @@ mod tests {
         record(&dir.path().join("beta-tickets"), &folder);
         assert!(out_of_step(dir.path()).is_empty());
         record(&dir.path().join("beta-tickets"), &folder);
+    }
+
+    fn declare(repo: &Path, name: &str) {
+        let board = Board::in_repo(repo);
+        let mut settings = board_settings::load(&board);
+        settings.declare_repo(name).unwrap();
+        settings.save(&board).unwrap();
+    }
+
+    fn names(projects: Vec<current_project::ProjectEntry>) -> Vec<String> {
+        projects.into_iter().map(|p| p.name).collect()
+    }
+
+    #[test]
+    fn the_board_that_declares_a_repository_is_the_project_it_belongs_to() {
+        let dir = tempfile::tempdir().unwrap();
+        board_in(dir.path(), "acme-tickets");
+        let beta = board_in(dir.path(), "beta-tickets");
+        assert!(declared_by(dir.path(), "beta-app").is_empty());
+        declare(&beta, "beta-app");
+        assert_eq!(names(declared_by(dir.path(), "beta-app")), ["beta"]);
+        assert_eq!(names(declared_by(dir.path(), "Beta-App")), ["beta"]);
+        assert!(declared_by(dir.path(), "acme-app").is_empty());
+    }
+
+    #[test]
+    fn a_repository_two_boards_declare_is_reported_with_both_projects() {
+        let dir = tempfile::tempdir().unwrap();
+        let acme = board_in(dir.path(), "acme-tickets");
+        let beta = board_in(dir.path(), "beta-tickets");
+        declare(&acme, "web");
+        declare(&acme, "acme-app");
+        assert!(declared_twice(dir.path()).is_empty());
+        declare(&beta, "Web");
+        assert_eq!(
+            declared_twice(dir.path()),
+            vec![(
+                "web".to_string(),
+                vec!["acme".to_string(), "beta".to_string()]
+            )]
+        );
+        assert_eq!(names(declared_by(dir.path(), "web")), ["acme", "beta"]);
+    }
+
+    #[test]
+    fn one_project_cannot_declare_a_repository_twice() {
+        let dir = tempfile::tempdir().unwrap();
+        let acme = board_in(dir.path(), "acme-tickets");
+        declare(&acme, "web");
+        assert!(declared_twice(dir.path()).is_empty());
     }
 
     #[test]

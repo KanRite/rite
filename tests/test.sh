@@ -800,7 +800,7 @@ rm -rf "${st}"
 
 echo "register in a folder of several projects (ticket 103):"
 assert "register's and deregister's --help say when rite asks which project (ticket 376)" \
-  bash -c "for c in register deregister; do '${RITE}' \$c --help | tr -s ' \n' ' ' | grep -q 'In a folder holding several projects, outside a board, rite asks before using the current one' || exit 1; done"
+  bash -c "for c in register deregister; do '${RITE}' \$c --help | tr -s ' \n' ' ' | grep -q 'In a folder holding several projects, outside a board, the project whose board already declares the repository is used; if none does, rite asks before using the current one' || exit 1; done"
 # acme (current) and beta side by side, and a code repository, beta-app,
 # that belongs to beta. From inside beta-app, a plain `rite register` would
 # declare it on acme, the folder's current project.
@@ -821,6 +821,8 @@ rg_env="XDG_CONFIG_HOME=${rg}/config"
 assert "from a code repo, register refuses without a terminal, naming the folder's current project" \
   bash -c "cd '${rg}/beta-app' && ! env ${rg_env} '${RITE}' register >/dev/null 2>&1 \
     && env ${rg_env} '${RITE}' register 2>&1 | grep -q \"would be declared on project 'acme'\""
+assert "...and lists the folder's projects" \
+  bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' register 2>&1 | grep -q 'holds 2 projects (acme, beta)'"
 assert "...suggests the project the repository's name points at" \
   bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' register 2>&1 | grep -q 'did you mean --project beta'"
 assert "...and declares nothing" \
@@ -828,18 +830,31 @@ assert "...and declares nothing" \
 assert "register --project beta declares it on beta" \
   bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' register --project beta | grep -q 'registered beta-app' \
     && grep -q '^repos = .*beta-app' '${rg}/beta-tickets/.settings' && ! grep -q 'beta-app' '${rg}/acme-tickets/.settings'"
+# Beta's board now declares beta-app, so it says which project it belongs
+# to: no question, and no declaring on acme, the current project (ticket 410).
+assert "register from the code repo, with no flag, goes to the project that declares it" \
+  bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' register 2>&1 | grep -q 'already registered' \
+    && ! grep -q 'beta-app' '${rg}/acme-tickets/.settings' && grep -q '^repos = .*beta-app' '${rg}/beta-tickets/.settings'"
 assert "register --project with a name that isn't here is refused" \
   bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' register --project nosuch 2>&1 | grep -q \"no project 'nosuch'\""
 assert "from inside a tickets repository, register works as before" \
   bash -c "cd '${rg}/acme-tickets' && env ${rg_env} '${RITE}' register '${rg}/beta-app' | grep -q 'beta-app'"
-# beta-app is now declared on both acme and beta. deregister takes it off a
-# project for everyone, so it is guarded the same way (ticket 120).
-assert "from a code repo, deregister refuses without a terminal, naming the folder's current project" \
-  bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' deregister beta-app 2>&1 | grep -q \"would be taken off project 'acme'\" \
+# beta-app is now declared on both acme and beta. Which one a plain
+# deregister means can't be told, so it refuses, naming both (ticket 410).
+assert "from a code repo, deregister refuses when two projects declare it, naming both" \
+  bash -c "cd '${rg}/beta-app' && ! env ${rg_env} '${RITE}' deregister beta-app >/dev/null 2>&1 \
+    && env ${rg_env} '${RITE}' deregister beta-app 2>&1 | grep -q 'declared by 2 projects here (acme, beta)' \
     && grep -q '^repos = .*beta-app' '${rg}/acme-tickets/.settings' && grep -q '^repos = .*beta-app' '${rg}/beta-tickets/.settings'"
+assert "...and so does register" \
+  bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' register 2>&1 | grep -q 'declared by 2 projects here (acme, beta)'"
 assert "deregister --project beta takes it off beta only" \
   bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' deregister beta-app --project beta | grep -q 'no longer part of the project' \
     && ! grep -q 'beta-app' '${rg}/beta-tickets/.settings' && grep -q '^repos = .*beta-app' '${rg}/acme-tickets/.settings'"
+# Only acme declares it now, so a plain deregister from the code repo means acme.
+assert "from a code repo, deregister takes it off the one project that declares it" \
+  bash -c "cd '${rg}/beta-app' && env ${rg_env} '${RITE}' deregister beta-app | grep -q 'no longer part of the project' \
+    && ! grep -q 'beta-app' '${rg}/acme-tickets/.settings' && ! grep -q 'beta-app' '${rg}/beta-tickets/.settings'"
+(cd "${rg}/acme-tickets" && env ${rg_env} "${RITE}" register "${rg}/beta-app" >/dev/null)
 assert "from inside a tickets repository, deregister takes it off that project" \
   bash -c "cd '${rg}/acme-tickets' && env ${rg_env} '${RITE}' deregister beta-app | grep -q 'no longer part of the project' \
     && ! grep -q 'beta-app' '${rg}/acme-tickets/.settings'"

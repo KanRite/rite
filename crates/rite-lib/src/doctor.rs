@@ -168,6 +168,7 @@ pub const GIT_SIGNING: &str = "git-signing";
 pub const REMOTE_RENAMED: &str = "remote-renamed";
 pub const CASE_TWINS: &str = "case-twin-folders";
 pub const PROJECT_GROUP: &str = "project-group";
+pub const DECLARED_TWICE: &str = "declared-twice";
 pub const STALE_LOCK: &str = "stale-lock";
 
 /// `my_work`'s keys, in the same shape (comma-separated folders).
@@ -227,6 +228,11 @@ pub fn check(machine: &Machine) -> Vec<Finding> {
         project_groups(&state),
         PROJECT_GROUP,
         "every folder of several projects is recorded as a project group, and none has been changed by hand",
+    ));
+    out.extend(or_ok(
+        declared_twice(&state),
+        DECLARED_TWICE,
+        "no repository is declared by two projects of the same project group",
     ));
     out.extend(or_ok(
         stale_locks(&state),
@@ -773,20 +779,24 @@ fn case_twins(state: &State) -> Vec<Finding> {
     out
 }
 
+/// The folders holding the registered repositories, once each.
+fn registered_parents(state: &State) -> BTreeSet<PathBuf> {
+    state
+        .registry
+        .entries
+        .iter()
+        .filter_map(|entry| entry.root.parent().map(Path::to_path_buf))
+        .collect()
+}
+
 /// Folders holding several projects that no board says are a project group
 /// (or whose boards disagree with the folder), and boards that say they are
 /// in a group the folder no longer is (ticket 410). Never fixed
 /// automatically: the setting is committed to each board, so it is the
 /// team's, not rite's own file.
 fn project_groups(state: &State) -> Vec<Finding> {
-    let mut parents: BTreeSet<PathBuf> = BTreeSet::new();
-    for entry in &state.registry.entries {
-        if let Some(parent) = entry.root.parent() {
-            parents.insert(parent.to_path_buf());
-        }
-    }
     let mut out = Vec::new();
-    for parent in parents {
+    for parent in registered_parents(state) {
         for (project, recorded) in crate::project_group::out_of_step(&parent) {
             let said = match &recorded {
                 Some(group) => format!("says its project group is '{group}'"),
@@ -800,6 +810,36 @@ fn project_groups(state: &State) -> Vec<Finding> {
                 )
                 .because("a folder of several projects is a project group, named after the folder; riteui lists a group's projects together")
                 .by_hand(format!("run `rite project group` in {}", parent.display())),
+            );
+        }
+    }
+    out
+}
+
+/// A repository declared by two boards of one project group (ticket 410):
+/// `rite register` can't tell which project a clone belongs to, so it refuses
+/// without `--project`, and riteui would list the clone under both. Never
+/// fixed automatically, since the `repos` setting is each board's, committed
+/// for the whole team.
+fn declared_twice(state: &State) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for parent in registered_parents(state) {
+        for (repo, projects) in crate::project_group::declared_twice(&parent) {
+            let first = projects.first().cloned().unwrap_or_default();
+            out.push(
+                Finding::found(
+                    DECLARED_TWICE,
+                    Status::Warning,
+                    format!(
+                        "{repo} is declared by {} in {}",
+                        projects.join(" and "),
+                        parent.display()
+                    ),
+                )
+                .because("a repository belongs to one project; `rite register` can't tell which, and riteui would list it under each")
+                .by_hand(format!(
+                    "take it off all but one: `rite register --unregister {repo} --project {first}`"
+                )),
             );
         }
     }
@@ -1218,8 +1258,43 @@ mod tests {
         let findings = check(&fx.machine);
         assert!(not_ok(&findings).is_empty(), "{findings:#?}");
         // One ok line a check.
-        assert_eq!(findings.len(), 11);
+        assert_eq!(findings.len(), 12);
         assert_eq!(counts(&findings), (0, 0));
+        assert!(fix(&fx.machine).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_repository_declared_by_two_projects_of_a_group_is_a_warning() {
+        let fx = fixture();
+        let dir = fx.work.join("team");
+        let acme = repo(&dir, "acme-tickets", true);
+        let beta = repo(&dir, "beta-tickets", true);
+        let web = repo(&dir, "web", false);
+        register(&fx.machine, &[&acme, &beta, &web]);
+        // Both boards are recorded as in the group, so only the clash shows.
+        fs::write(
+            acme.join(".settings"),
+            "project = acme\nproject-group = team\nrepos = web\n",
+        )
+        .unwrap();
+        fs::write(
+            beta.join(".settings"),
+            "project = beta\nproject-group = team\n",
+        )
+        .unwrap();
+        set(&fx.machine, HIDDEN, &acme.display().to_string());
+        assert!(not_ok(&check(&fx.machine)).is_empty());
+
+        fs::write(
+            beta.join(".settings"),
+            "project = beta\nproject-group = team\nrepos = web\n",
+        )
+        .unwrap();
+        let findings = check(&fx.machine);
+        assert_eq!(not_ok(&findings), [(DECLARED_TWICE, Status::Warning)]);
+        let found = findings.iter().find(|f| f.check == DECLARED_TWICE).unwrap();
+        assert!(found.title.contains("acme and beta"), "{found:?}");
+        assert!(!found.fix.as_ref().unwrap().automatic);
         assert!(fix(&fx.machine).unwrap().is_empty());
     }
 
