@@ -1429,6 +1429,10 @@ pub struct Home {
     /// (ticket 168: the top bar's picker and documents buttons act on it).
     #[serde(default)]
     pub current: String,
+    /// The project group the project list is narrowed to (ticket 410), by
+    /// the folder's name, remembered on this machine; empty is every project.
+    #[serde(default)]
+    pub group: String,
 }
 
 fn default_stats_days() -> u32 {
@@ -1539,6 +1543,10 @@ pub struct HomeProject {
     pub root: String,
     /// The folder holding its repositories, to tell two clones apart.
     pub dir: String,
+    /// The project group its folder is (ticket 410): the folder's name when
+    /// it holds more than one project. None for a project on its own.
+    #[serde(default)]
+    pub group: Option<String>,
     /// Left out of My work by you.
     pub hidden: bool,
     /// Whether its own documents repository is cloned here (ticket 168):
@@ -1564,6 +1572,34 @@ pub struct HomeProject {
     /// (ticket 398); empty when there is none.
     #[serde(default)]
     pub summary: String,
+}
+
+/// The project groups among `projects` (ticket 410), by the folder's name,
+/// in order and each once, whatever its case. A project on its own is in
+/// none.
+pub fn groups(projects: &[HomeProject]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for group in projects.iter().filter_map(|p| p.group.as_deref()) {
+        if !found.iter().any(|seen| same_name(seen, group)) {
+            found.push(group.to_string());
+        }
+    }
+    found.sort_by_key(|g| g.to_lowercase());
+    found
+}
+
+/// Whether `project` is listed when the list is narrowed to `selected`
+/// (ticket 410). An empty choice, or a group no project is in any more (a
+/// folder that lost its projects), lists every project, so nothing is hidden
+/// by a choice that can't be made again.
+pub fn in_group(project: &HomeProject, selected: &str, all: &[HomeProject]) -> bool {
+    if selected.is_empty() || !groups(all).iter().any(|g| same_name(g, selected)) {
+        return true;
+    }
+    project
+        .group
+        .as_deref()
+        .is_some_and(|g| same_name(g, selected))
 }
 
 /// Which documents the Documents view shows (ticket 168): the project's
@@ -2346,5 +2382,65 @@ mod link_tests {
         assert_eq!(split_link("requires:"), None);
         assert_eq!(link_label("required-by"), "Required by");
         assert_eq!(link_label("mystery"), "mystery");
+    }
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::*;
+
+    fn project(name: &str, group: Option<&str>) -> HomeProject {
+        serde_json::from_value(serde_json::json!({
+            "name": name,
+            "root": format!("/w/{name}-tickets"),
+            "dir": "/w",
+            "hidden": false,
+            "group": group,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn groups_are_each_folder_once_and_a_lone_project_has_none() {
+        let all = [
+            project("beta", Some("team")),
+            project("acme", Some("Team")),
+            project("solo", None),
+            project("zed", Some("alpha")),
+        ];
+        assert_eq!(groups(&all), ["alpha", "team"]);
+        assert!(groups(&[project("solo", None)]).is_empty());
+    }
+
+    #[test]
+    fn a_chosen_group_lists_its_projects_and_only_those() {
+        let all = [
+            project("acme", Some("team")),
+            project("beta", Some("Team")),
+            project("solo", None),
+        ];
+        let listed: Vec<&str> = all
+            .iter()
+            .filter(|p| in_group(p, "TEAM", &all))
+            .map(|p| p.name.as_str())
+            .collect();
+        assert_eq!(listed, ["acme", "beta"]);
+    }
+
+    #[test]
+    fn no_choice_or_a_group_that_is_gone_lists_every_project() {
+        let all = [project("acme", Some("team")), project("solo", None)];
+        assert!(all.iter().all(|p| in_group(p, "", &all)));
+        assert!(all.iter().all(|p| in_group(p, "vanished", &all)));
+    }
+
+    #[test]
+    fn an_older_backend_without_the_new_fields_still_reads() {
+        let home: Home = serde_json::from_str(
+            r#"{"work":[],"projects":[{"name":"a","root":"/a-tickets","dir":"/","hidden":false}],"me":""}"#,
+        )
+        .unwrap();
+        assert_eq!(home.group, "");
+        assert_eq!(home.projects[0].group, None);
     }
 }

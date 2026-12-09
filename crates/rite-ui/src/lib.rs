@@ -2909,6 +2909,7 @@ async fn home() -> Result<rite_ui_model::Home> {
                         name: p.name,
                         root: p.root.display().to_string(),
                         dir: p.dir.display().to_string(),
+                        group: p.group,
                         hidden: p.hidden,
                         documents: own.is_some_and(|d| d.root.is_some()),
                         shared: shared.map(|d| d.name.clone()),
@@ -2925,6 +2926,7 @@ async fn home() -> Result<rite_ui_model::Home> {
                 .collect(),
             me: me.map(|(email, _)| email).unwrap_or_default(),
             stats_days: rite_lib::stats::period(),
+            group: my_work::group_filter(),
             // The project open in this process: what the launch directory
             // found, or the last one opened (ticket 168).
             current: Project::open()
@@ -3011,6 +3013,13 @@ async fn project_stats(root: String, days: u32) -> Result<rite_ui_model::Project
 #[tauri::command]
 async fn set_stats_days(days: u32) -> Result<()> {
     blocking(move || rite_lib::stats::set_period(days).map_err(err)).await
+}
+
+/// Narrows the landing page's project list to a project group, or to every
+/// project with an empty name (ticket 410), on this machine.
+#[tauri::command]
+async fn set_group_filter(group: String) -> Result<()> {
+    blocking(move || rite_lib::my_work::set_group_filter(&group).map_err(err)).await
 }
 
 /// Archives a project, or brings it back (tickets 157, 263), its
@@ -3213,6 +3222,7 @@ pub fn run() {
             project_stats,
             project_counts,
             set_stats_days,
+            set_group_filter,
             pin_start_page,
             my_pins,
             set_doc_pin,
