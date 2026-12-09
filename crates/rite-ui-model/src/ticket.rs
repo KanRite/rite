@@ -498,9 +498,9 @@ mod tests {
 
     #[test]
     fn the_repository_round_trips_and_is_normalised() {
-        let ticket = "---\nid: \"009\"\ntitle: \"T\"\nrepository: \"acme/amd\"\n---\nBody\n";
+        let ticket = "---\nid: \"009\"\ntitle: \"T\"\nrepository: \"acme/rite\"\n---\nBody\n";
         let mut fields = Fields::from(&crate::parse_frontmatter(ticket));
-        assert_eq!(fields.repository, "amd");
+        assert_eq!(fields.repository, "rite");
         fields.repository = "another-repository".into();
         let saved = apply_fields(ticket, &fields);
         assert!(
@@ -526,7 +526,7 @@ mod tests {
     }
 
     #[test]
-    fn several_people_are_written_as_amd_writes_them() {
+    fn several_people_are_written_as_rite_writes_them() {
         let ticket = "---\nid: \"009\"\ntitle: \"T\"\nassignee: \"\"\n---\nBody\n";
         let mut fields = Fields::from(&crate::parse_frontmatter(ticket));
         fields.assignees = vec!["Sam".into(), "Jo, Jr".into(), "sam".into()];

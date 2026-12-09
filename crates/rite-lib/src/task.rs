@@ -441,7 +441,7 @@ impl Task {
     }
 
     /// The repository this ticket is about (tickets 101/107): its
-    /// `repository` field, as a bare name — `acme/amd` and `amd` are the
+    /// `repository` field, as a bare name — `acme/rite` and `rite` are the
     /// same repository. `None` when the ticket doesn't say.
     pub fn repository(&self) -> Option<String> {
         self.meta("repository")
@@ -1304,8 +1304,8 @@ pub fn validate_points(points: &str) -> Result<()> {
 /// Replace a frontmatter value, adding the key before the closing fence when
 /// the ticket doesn't have it yet — tasks written by an older template, or by
 /// hand, still get linked.
-/// A `repository` value as a bare repository name: `acme/amd`,
-/// `git@github.com:acme/amd.git` and `amd` all name `amd`.
+/// A `repository` value as a bare repository name: `acme/rite`,
+/// `git@github.com:acme/rite.git` and `rite` all name `rite`.
 pub fn repo_name(value: &str) -> String {
     let value = value.trim().trim_end_matches('/');
     let value = value.strip_suffix(".git").unwrap_or(value);
@@ -2195,13 +2195,13 @@ mod tests {
     #[test]
     fn repo_name_reduces_any_repository_value_to_its_bare_name() {
         for value in [
-            "amd",
-            "acme/amd",
-            "git@github.com:acme/amd.git",
-            "https://github.com/acme/amd/",
-            "  amd.git ",
+            "rite",
+            "acme/rite",
+            "git@github.com:acme/rite.git",
+            "https://github.com/acme/rite/",
+            "  rite.git ",
         ] {
-            assert_eq!(repo_name(value), "amd", "{value}");
+            assert_eq!(repo_name(value), "rite", "{value}");
         }
         assert_eq!(repo_name(""), "");
     }

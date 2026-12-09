@@ -954,8 +954,8 @@ pub struct RepoChoice {
     pub available: bool,
 }
 
-/// A `repository` value as a bare name: `kanrite/rite`, `amd.git` and `amd`
-/// all name `amd`. Must match `rite_lib::task::repo_name`.
+/// A `repository` value as a bare name: `kanrite/rite`, `rite.git` and `rite`
+/// all name `rite`. Must match `rite_lib::task::repo_name`.
 pub fn repo_name(value: &str) -> String {
     let value = value.trim().trim_end_matches('/');
     let value = value.strip_suffix(".git").unwrap_or(value);
@@ -1932,7 +1932,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_amd_frontmatter() {
+    fn reads_rite_frontmatter() {
         let ticket = "---\nid: \"001\"\ntitle: \"create a Tauri application board\"\n\
                       assignee: \"claude\"\nrelated: []\ntags: [board, ui]\n---\n\n## Notes\n";
         let fm = parse_frontmatter(ticket);
@@ -1961,7 +1961,7 @@ mod tests {
     }
 
     #[test]
-    fn slugs_match_amd() {
+    fn slugs_match_rite() {
         assert_eq!(slugify("Hello world: test"), "hello-world-test");
         assert_eq!(
             slugify("create a Tauri application board"),
@@ -2165,8 +2165,8 @@ mod search_tests {
 
     #[test]
     fn a_hash_tag_matches_tags_that_start_with_it_ignoring_case() {
-        let t = ticket("T", "", &["TRIAGE", "AMDUI"]);
-        for query in ["#TRIAGE", "#triage", "#TRI", "#t", "#AMD"] {
+        let t = ticket("T", "", &["TRIAGE", "RITEUI"]);
+        for query in ["#TRIAGE", "#triage", "#TRI", "#t", "#RITE"] {
             assert!(t.matches(query), "{query}");
         }
         assert!(!t.matches("#UI") && !t.matches("#TRIAGED"));
@@ -2201,9 +2201,9 @@ mod search_tests {
 
     #[test]
     fn tags_and_text_combine() {
-        let t = ticket("Search the board", "", &["AMDUI"]);
-        assert!(t.matches("#AMDUI search") && t.matches("search #AMDUI"));
-        assert!(!t.matches("#CLI search") && !t.matches("#AMDUI -search"));
+        let t = ticket("Search the board", "", &["RITEUI"]);
+        assert!(t.matches("#RITEUI search") && t.matches("search #RITEUI"));
+        assert!(!t.matches("#CLI search") && !t.matches("#RITEUI -search"));
     }
 
     #[test]
@@ -2226,8 +2226,8 @@ mod search_tests {
     #[test]
     fn choosing_a_tag_finishes_the_term_and_keeps_the_rest() {
         assert_eq!(complete_tag("#t", "triage"), "#TRIAGE ");
-        assert_eq!(complete_tag("search -#am", "AMDUI"), "search -#AMDUI ");
-        assert_eq!(complete_tag("search", "AMDUI"), "search");
+        assert_eq!(complete_tag("search -#ri", "RITEUI"), "search -#RITEUI ");
+        assert_eq!(complete_tag("search", "RITEUI"), "search");
     }
 }
 

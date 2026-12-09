@@ -1532,10 +1532,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let board = board(dir.path());
         let mut settings = load(&board);
-        settings.declare_repo("amd-documents").unwrap();
+        settings.declare_repo("rite-documents").unwrap();
         settings.declare_repo("rite-ui").unwrap();
         settings.save(&board).unwrap();
-        assert_eq!(load(&board).repos(), ["amd-documents", "rite-ui"]);
+        assert_eq!(load(&board).repos(), ["rite-documents", "rite-ui"]);
     }
 
     #[test]

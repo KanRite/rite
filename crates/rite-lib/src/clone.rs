@@ -126,21 +126,21 @@ mod tests {
         for (origin, want) in [
             (
                 "git@github.com-oldippy:acme/acme-tickets.git",
-                "git@github.com-oldippy:acme/amd.git",
+                "git@github.com-oldippy:acme/rite.git",
             ),
             (
                 "ssh://git@github.com/acme/acme-tickets",
-                "ssh://git@github.com/acme/amd",
+                "ssh://git@github.com/acme/rite",
             ),
             (
                 "https://github.com/acme/acme-tickets.git/",
-                "https://github.com/acme/amd.git",
+                "https://github.com/acme/rite.git",
             ),
-            ("/srv/git/acme-tickets.git", "/srv/git/amd.git"),
-            ("../acme-tickets", "../amd"),
-            ("host:acme-tickets.git", "host:amd.git"),
+            ("/srv/git/acme-tickets.git", "/srv/git/rite.git"),
+            ("../acme-tickets", "../rite"),
+            ("host:acme-tickets.git", "host:rite.git"),
         ] {
-            assert_eq!(sibling_url(origin, "amd"), want, "{origin}");
+            assert_eq!(sibling_url(origin, "rite"), want, "{origin}");
         }
     }
 
@@ -148,8 +148,8 @@ mod tests {
     #[test]
     fn a_windows_origin_keeps_its_folder_and_drive() {
         assert_eq!(
-            sibling_url(r"C:\Users\me\origins\p-tickets.git", "amd"),
-            r"C:\Users\me\origins\amd.git"
+            sibling_url(r"C:\Users\me\origins\p-tickets.git", "rite"),
+            r"C:\Users\me\origins\rite.git"
         );
     }
 

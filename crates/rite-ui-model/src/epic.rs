@@ -441,18 +441,18 @@ mod tests {
 
     #[test]
     fn never_between_repositories() {
-        let here = Place::column(Column::Backlog).in_repo("amd-tickets");
-        let there = Place::column(Column::Todo).in_repo("amd-site");
+        let here = Place::column(Column::Backlog).in_repo("rite-tickets");
+        let there = Place::column(Column::Todo).in_repo("rite-site");
         assert!(!can_move(&Workflow::standard(), &here, &there));
         assert!(!can_move(
             &Workflow::standard(),
             &here,
-            &Place::epic("UI").in_repo("amd-site")
+            &Place::epic("UI").in_repo("rite-site")
         ));
         assert!(can_move(
             &Workflow::standard(),
             &here,
-            &Place::column(Column::Todo).in_repo("amd-tickets")
+            &Place::column(Column::Todo).in_repo("rite-tickets")
         ));
     }
 
