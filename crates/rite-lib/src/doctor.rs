@@ -52,15 +52,15 @@ impl Machine {
         })
     }
 
-    fn repos(&self) -> PathBuf {
+    pub(crate) fn repos(&self) -> PathBuf {
         self.config.join("repos")
     }
 
-    fn settings(&self) -> PathBuf {
+    pub(crate) fn settings(&self) -> PathBuf {
         self.config.join("config")
     }
 
-    fn trust(&self) -> PathBuf {
+    pub(crate) fn trust(&self) -> PathBuf {
         self.config.join("project-trust")
     }
 }
@@ -170,6 +170,8 @@ pub const CASE_TWINS: &str = "case-twin-folders";
 pub const PROJECT_GROUP: &str = "project-group";
 pub const DECLARED_TWICE: &str = "declared-twice";
 pub const STALE_LOCK: &str = "stale-lock";
+/// A board renamed by a teammate whose folders here keep the old name (ticket 417).
+pub const PROJECT_RENAMED: &str = "project-renamed";
 
 /// `my_work`'s keys, in the same shape (comma-separated folders).
 const HIDDEN: &str = crate::my_work::HIDDEN;
@@ -238,6 +240,11 @@ pub fn check(machine: &Machine) -> Vec<Finding> {
         stale_locks(&state),
         STALE_LOCK,
         "no ticket is locked by someone who isn't a user of its project",
+    ));
+    out.extend(or_ok(
+        project_renamed(&state),
+        PROJECT_RENAMED,
+        "every renamed project's folders here have its new name",
     ));
     out
 }
@@ -779,6 +786,43 @@ fn case_twins(state: &State) -> Vec<Finding> {
     out
 }
 
+/// A registered `{X}-tickets` whose board says it was renamed from `X` to
+/// `Y` (ticket 417): a teammate ran `rite project rename`, and this
+/// machine's folders and records still have the old name.
+fn project_renamed(state: &State) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for entry in &state.registry.entries {
+        let Some(old) = entry.name.strip_suffix("-tickets") else {
+            continue;
+        };
+        if !entry.has_board() {
+            continue;
+        }
+        let settings = crate::board_settings::load(&entry.board());
+        let (Some(new), Some(was)) = (settings.project(), settings.renamed_from()) else {
+            continue;
+        };
+        if names::same(old, new) || !names::same(old, was) {
+            continue;
+        }
+        let dir = entry
+            .root
+            .parent()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
+        out.push(
+            Finding::found(
+                PROJECT_RENAMED,
+                Status::Warning,
+                format!("{old} was renamed {new}, but {} still has the old name", entry.root.display()),
+            )
+            .because("a teammate renamed the project; this machine's folders and records haven't followed")
+            .by_hand(format!("cd {dir} && rite project rename {old} {new}")),
+        );
+    }
+    out
+}
+
 /// The folders holding the registered repositories, once each.
 fn registered_parents(state: &State) -> BTreeSet<PathBuf> {
     state
@@ -1251,6 +1295,34 @@ mod tests {
     }
 
     #[test]
+    fn a_project_renamed_elsewhere_names_the_command_that_catches_up() {
+        let fx = fixture();
+        let (tickets, _) = healthy(&fx);
+        fs::write(
+            tickets.join(".settings"),
+            "project = widgets\nrenamed-from = acme\n",
+        )
+        .unwrap();
+        let findings = check(&fx.machine);
+        assert_eq!(
+            not_ok(&findings),
+            [(PROJECT_RENAMED, Status::Warning)],
+            "{findings:#?}"
+        );
+        let finding = findings
+            .iter()
+            .find(|f| f.check == PROJECT_RENAMED)
+            .unwrap();
+        let fix = finding.fix.as_ref().unwrap();
+        assert!(
+            fix.command.ends_with("rite project rename acme widgets"),
+            "{}",
+            fix.command
+        );
+        assert!(!fix.automatic);
+    }
+
+    #[test]
     fn a_machine_with_nothing_wrong_is_all_ok() {
         let fx = fixture();
         let (tickets, _) = healthy(&fx);
@@ -1258,7 +1330,7 @@ mod tests {
         let findings = check(&fx.machine);
         assert!(not_ok(&findings).is_empty(), "{findings:#?}");
         // One ok line a check.
-        assert_eq!(findings.len(), 12);
+        assert_eq!(findings.len(), 13);
         assert_eq!(counts(&findings), (0, 0));
         assert!(fix(&fx.machine).unwrap().is_empty());
     }

@@ -183,6 +183,29 @@ pub fn archive(name: Option<String>, on: bool) -> Result<()> {
     Ok(())
 }
 
+/// `rite project rename <old> <new> [--local-only]` (ticket 417): the
+/// project in this folder, renamed everywhere rite keeps its name.
+pub fn rename(old: String, new: String, local_only: bool) -> Result<()> {
+    let dir = current_project::project_dir()?;
+    let Some(machine) = rite_lib::doctor::Machine::here() else {
+        bail!("there's no config folder on this machine to record the rename in");
+    };
+    let request = rite_lib::project_rename::Request {
+        dir,
+        old,
+        new,
+        local_only,
+    };
+    let events = rite_lib::project_rename::rename(&request, &machine, &mut rite_lib::new_repo::gh)?;
+    for event in events {
+        match event {
+            Event::Info(text) => println!("{text}"),
+            Event::Warn(text) => eprintln!("rite: {text}"),
+        }
+    }
+    Ok(())
+}
+
 /// `rite project group`: record this folder as a project group in each of
 /// its boards, when it holds more than one project.
 pub fn group() -> Result<()> {

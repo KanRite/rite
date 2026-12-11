@@ -3455,6 +3455,77 @@ assert "RITE_YES=1 creates the board and runs" \
   bash -c "cd '${fresh}' && RITE_YES=1 '${RITE}' board >/dev/null && test -d tasks/todo"
 rm -rf "${fresh}"
 
+echo "project rename (ticket 417):"
+# Two people, ann and bob, each with their own git identity and config
+# folder, sharing local bare repositories under "${rn}/origin/team/" in
+# place of GitHub. A link left at a bare repository's old name stands in for
+# GitHub's redirect, which is how a teammate's clone reaches the renamed one.
+rn="$(mktemp -d)"
+rn_env() { # name -> the env assignments for that person
+  mkdir -p "${rn}/$1/config" "${rn}/$1/work/demo"
+  printf '[user]\n\tname = %s\n\temail = %s@t.co\n[commit]\n\tgpgsign = false\n' "$1" "$1" >"${rn}/$1/gitconfig"
+  echo "GIT_CONFIG_GLOBAL=${rn}/$1/gitconfig XDG_CONFIG_HOME=${rn}/$1/config RITE_GIT_BASE=${rn}/origin/"
+}
+ann="$(rn_env ann)"
+bob="$(rn_env bob)"
+(
+  set -e
+  export GIT_CONFIG_GLOBAL="${rn}/ann/gitconfig" XDG_CONFIG_HOME="${rn}/seed-config"
+  seed="$(mktemp -d)"
+  mkdir -p "${rn}/origin/team"
+  cd "${seed}" && git init -q -b main demo-tickets && cd demo-tickets
+  "${RITE}" init demo --local-only >/dev/null
+  git add -A && git commit -q -m seed
+  git init -q --bare -b main "${rn}/origin/team/demo-tickets.git"
+  git push -q "${rn}/origin/team/demo-tickets.git" HEAD:main
+  cd "${seed}" && git init -q -b main demo-documents && cd demo-documents
+  git commit -q --allow-empty -m seed
+  git init -q --bare -b main "${rn}/origin/team/demo-documents.git"
+  git push -q "${rn}/origin/team/demo-documents.git" HEAD:main
+  rm -rf "${seed}"
+)
+( cd "${rn}/ann/work/demo" && env ${ann} "${RITE}" join demo --org team >/dev/null 2>&1 )
+( cd "${rn}/bob/work/demo" && env ${bob} "${RITE}" join demo --org team >/dev/null 2>&1 )
+assert "a name another repository has is refused, changing nothing" \
+  bash -c "git init -q --bare '${rn}/origin/team/taken-documents.git' \
+    && cd '${rn}/ann/work/demo' && ! env ${ann} '${RITE}' project rename demo taken >/dev/null 2>&1 \
+    && test -d '${rn}/origin/team/demo-tickets.git' && test -d demo-tickets \
+    && [ \"\$(git -C demo-tickets remote get-url origin)\" = '${rn}/origin/team/demo-tickets.git' ]"
+assert "rite project rename renames the origins, the folders and the board" \
+  bash -c "cd '${rn}/ann/work/demo' && env ${ann} '${RITE}' project rename demo acme >/dev/null \
+    && test -d '${rn}/origin/team/acme-tickets.git' && test -d '${rn}/origin/team/acme-documents.git' \
+    && test -d '${rn}/ann/work/acme/acme-tickets/tasks' && test -d '${rn}/ann/work/acme/acme-documents' \
+    && test ! -e '${rn}/ann/work/demo' \
+    && git --git-dir='${rn}/origin/team/acme-tickets.git' show main:.settings | grep -qx 'project = acme' \
+    && git --git-dir='${rn}/origin/team/acme-tickets.git' show main:.settings | grep -qx 'renamed-from = demo'"
+assert "...and this machine follows: the board opens and rite doctor has nothing to say about it" \
+  bash -c "cd '${rn}/ann/work/acme' && env ${ann} '${RITE}' board --plain >/dev/null \
+    && grep -q '/acme/acme-tickets\$' '${rn}/ann/config/kanrite/repos' \
+    && ! grep -q '/demo/' '${rn}/ann/config/kanrite/repos' \
+    && ! env ${ann} '${RITE}' doctor 2>&1 | grep -q 'still has the old name'"
+assert "running it again changes nothing" \
+  bash -c "cd '${rn}/ann/work/acme' && head=\"\$(git -C acme-tickets rev-parse HEAD)\" \
+    && env ${ann} '${RITE}' project rename demo acme | grep -q 'the board already says acme' \
+    && [ \"\$(git -C acme-tickets rev-parse HEAD)\" = \"\${head}\" ]"
+ln -s acme-tickets.git "${rn}/origin/team/demo-tickets.git"
+ln -s acme-documents.git "${rn}/origin/team/demo-documents.git"
+assert "a teammate's rite follows the rename on pulling, and rite doctor names the command" \
+  bash -c "cd '${rn}/bob/work/demo' && env ${bob} '${RITE}' board --plain >/dev/null \
+    && env ${bob} '${RITE}' doctor 2>&1 | grep -q 'rite project rename demo acme'"
+assert "...which catches their machine up, renaming nothing twice" \
+  bash -c "cd '${rn}/bob/work/demo' && env ${bob} '${RITE}' project rename demo acme >/dev/null \
+    && test -d '${rn}/bob/work/acme/acme-tickets/tasks' \
+    && [ \"\$(git -C '${rn}/bob/work/acme/acme-tickets' remote get-url origin)\" = '${rn}/origin/team/acme-tickets.git' ] \
+    && [ \"\$(git --git-dir='${rn}/origin/team/acme-tickets.git' log --format=%s | grep -c '^settings: project')\" -eq 1 ] \
+    && ! env ${bob} '${RITE}' doctor 2>&1 | grep -q 'still has the old name'"
+rm "${rn}/origin/team/demo-tickets.git" "${rn}/origin/team/demo-documents.git"
+assert "rite join finds the project under its new name, with no redirect" \
+  bash -c "mkdir -p '${rn}/cat' && cd '${rn}/cat' && env $(rn_env cat) '${RITE}' join acme --org team >/dev/null 2>&1 \
+    && test -d acme-tickets/tasks && test -d acme-documents/.git"
+assert "rite project --help lists rename" \
+  bash -c "'${RITE}' project --help | grep -q 'rename'"
+rm -rf "${rn}"
+
 echo
 echo "passed: ${pass}, failed: ${fail}"
 [ "${fail}" -eq 0 ]

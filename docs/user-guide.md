@@ -777,6 +777,33 @@ the tickets and documents repositories if they aren't here, turns
 archiving off for everyone and puts the project back on rite. `rite init`
 never tries to create a repository that's already on GitHub: it clones it.
 
+**Renaming a project**: from the folder that holds it, run `rite project
+rename <old> <new>`. It renames, together:
+
+- the tickets and documents repositories on GitHub (`<new>-tickets`,
+  `<new>-documents`; GitHub redirects the old names), and each clone's
+  `origin`;
+- the board's project name, committed for the whole team;
+- the `<old>-tickets` and `<old>-documents` folders, and the folder holding
+  them when it's called `<old>` and holds no other project;
+- rite's records on your machine: its list of repositories, project trust,
+  hidden and folded projects, riteui's last board, `.current-project`, and
+  the `CLAUDE.md` that imports the documents one.
+
+It checks everything first and changes nothing if the new name is taken
+(here or on GitHub), the name isn't valid, or the tickets clone has
+uncommitted changes. It's safe to run again: each step looks first, so a
+run that stopped part-way just carries on. `--local-only` leaves GitHub
+alone, for repositories renamed some other way. Code repositories the
+project declares keep their names; rename one on GitHub and `rite register`
+its clone. Afterwards `cd` to the new folder, and reopen riteui.
+
+**Teammates** run the same command after their next pull. Their rite sees
+the board was renamed (`renamed-from` in its settings) and accepts it,
+and `rite doctor` names the command until they do. Builds before this
+one don't know the setting: they refuse the board with "project identity
+changed unexpectedly" until they update.
+
 ## Ideas
 
 Ideas are what people want before anyone means to do it: an app, an
