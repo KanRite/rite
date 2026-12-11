@@ -1383,6 +1383,23 @@ enum ProjectAction {
         #[arg(long, hide = true)]
         github: bool,
     },
+    /// Rename a project: its tickets and documents repositories (on GitHub
+    /// too), the board's `project`, their folders and this machine's records
+    /// of them, together. Committed for the whole team; each teammate runs
+    /// the same command after pulling to rename their folders. Safe to run
+    /// again. Code repositories keep their names
+    Rename {
+        /// The project's name now
+        #[arg(value_name = "OLD")]
+        old: String,
+        /// Its new name
+        #[arg(value_name = "NEW")]
+        new: String,
+        /// Leave the repositories on GitHub (or the origin) alone: rename
+        /// only the board, the folders and this machine's records
+        #[arg(long)]
+        local_only: bool,
+    },
 }
 
 fn run() -> Result<()> {
@@ -1589,6 +1606,11 @@ fn run() -> Result<()> {
             Some(ProjectAction::Group) => project::group(),
             Some(ProjectAction::Archive { name, .. }) => project::archive(name, true),
             Some(ProjectAction::Unarchive { name, .. }) => project::archive(name, false),
+            Some(ProjectAction::Rename {
+                old,
+                new,
+                local_only,
+            }) => project::rename(old, new, local_only),
         };
     }
 

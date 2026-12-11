@@ -33,10 +33,12 @@ pub fn check(board: &Board) -> Result<()> {
 }
 
 /// The half that takes a path, so tests need no environment fiddling.
-fn check_at(board: &Board, store_path: &Path) -> Result<()> {
-    let Some(project) = board_settings::load(board).project().map(str::to_string) else {
+pub(crate) fn check_at(board: &Board, store_path: &Path) -> Result<()> {
+    let settings = board_settings::load(board);
+    let Some(project) = settings.project().map(str::to_string) else {
         return Ok(());
     };
+    let renamed_from = settings.renamed_from().map(str::to_string);
     let raw = board.root.display().to_string();
     let key = key_of(&board.root);
     let mut trust = Config::load_from(store_path);
@@ -53,6 +55,18 @@ fn check_at(board: &Board, store_path: &Path) -> Result<()> {
         }
         // The same project whatever the case it's written in (ticket 338).
         Some(seen) if crate::names::same(seen, &project) => {}
+        // Renamed with `rite project rename` (ticket 417): the board says
+        // which name it had, and it's the one this machine saw. Followed,
+        // under the board's own path, so the old spelling doesn't linger.
+        Some(seen)
+            if renamed_from
+                .as_deref()
+                .is_some_and(|old| crate::names::same(old, seen)) =>
+        {
+            trust.remove(&raw);
+            trust.set(&key, &project);
+            trust.save_to(store_path)?;
+        }
         Some(seen) => {
             bail!(
                 "project identity for {} changed unexpectedly: last seen '{seen}', now '{project}'. \
@@ -68,7 +82,7 @@ fn check_at(board: &Board, store_path: &Path) -> Result<()> {
 /// The board's folder as the record keys it: on Windows with one kind of
 /// slash and no case, since `G:/a/B` and `g:` are one folder there and had
 /// each their own entry (ticket 338). Elsewhere as it is.
-fn key_of(root: &Path) -> String {
+pub(crate) fn key_of(root: &Path) -> String {
     let shown = root.display().to_string();
     if cfg!(windows) {
         shown.replace('/', "\\").to_lowercase()
@@ -197,5 +211,43 @@ mod tests {
         let err = check_at(&board, &store).unwrap_err().to_string();
         assert!(err.contains("acme-app"), "{err}");
         assert!(err.contains("widgets"), "{err}");
+    }
+
+    #[test]
+    fn a_rename_from_the_name_last_seen_is_followed() {
+        let dir = tempfile::tempdir().unwrap();
+        let board = board(dir.path());
+        let store = dir.path().join("trust");
+        set_project(&board, "acme-app");
+        check_at(&board, &store).unwrap();
+
+        // What a teammate's `rite project rename` pushes (ticket 417).
+        let mut settings = board_settings::load(&board);
+        settings.rename_project("acme-app", "widgets").unwrap();
+        settings.save(&board).unwrap();
+
+        check_at(&board, &store).unwrap();
+        assert_eq!(
+            Config::load_from(&store).get(&key_of(&board.root)),
+            Some("widgets"),
+            "the record follows the rename"
+        );
+    }
+
+    #[test]
+    fn a_rename_from_some_other_name_is_still_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let board = board(dir.path());
+        let store = dir.path().join("trust");
+        set_project(&board, "acme-app");
+        check_at(&board, &store).unwrap();
+
+        fs::write(
+            board_settings::path(&board),
+            "project = widgets\nrenamed-from = gadgets\n",
+        )
+        .unwrap();
+        let err = check_at(&board, &store).unwrap_err().to_string();
+        assert!(err.contains("changed unexpectedly"), "{err}");
     }
 }

@@ -249,6 +249,23 @@ redundant. Their history is in git if it is ever wanted again.
   (`clone_or_create`; created only when it isn't on GitHub), then
   `set_archived(false)` and the declared repositories cloned beside it
   registered again; `ensure_writable` names `rite init <project>`.
+- `crates/rite-lib/src/project_rename.rs` — `rite project rename <old>
+  <new> [--local-only]` (ticket 417): the tickets and documents repositories
+  (GitHub through `gh api -X PATCH`, an injectable `new_repo::Gh`; a local
+  bare origin renamed on disk; each clone's `origin` repointed), the board's
+  `project` with `renamed-from = old` and its own two names in `repos`
+  (`BoardSettings::rename_project`, one auto-commit `settings: project "old
+  -> new"`), the folders (the holding folder only when named `old` and not
+  a project group), then `relocate(machine, moves, old, new)` (the registry
+  read raw, project trust re-keyed, `ui.hidden-projects`/`ui.folded-graphs`/
+  `ui.board`; shared with ticket 412's move), `.current-project` and the
+  `CLAUDE.md` stub. All checks run before any change; every step looks
+  first, so a re-run resumes and a **teammate runs the same command** to
+  catch up. `project_trust::check_at` accepts a change whose `renamed-from`
+  is the name last seen; doctor's `project-renamed` names the command for
+  an `X-tickets` whose board says it was renamed from `X`. GitHub's
+  redirect is recognised by comparing repository ids. Declared code
+  repositories keep their names.
 - **`rite mcp`: the board for any AI assistant** (ticket 186, instead of a
   built-in chat tied to one provider: not every contributor uses Claude,
   and some use no AI). `crates/rite-lib/src/assistant.rs` holds the tools,

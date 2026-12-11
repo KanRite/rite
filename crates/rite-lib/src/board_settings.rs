@@ -87,6 +87,10 @@ use crate::board::{Board, Column, Kind};
 use crate::settings::Config;
 
 const PROJECT: &str = "project";
+/// The name the project had before `rite project rename` (ticket 417): what
+/// lets another machine's project trust and `rite doctor` recognise the
+/// change as a rename rather than drift.
+const RENAMED_FROM: &str = "renamed-from";
 const NEXT_ID: &str = "next-id";
 const LEASE_HOURS: &str = "lease-hours";
 const DEFAULT_LEASE_HOURS: f64 = 8.0;
@@ -320,6 +324,47 @@ impl BoardSettings {
         }
         self.config.set(PROJECT, name);
         Ok(())
+    }
+
+    /// The project's previous name, when it was renamed (ticket 417).
+    pub fn renamed_from(&self) -> Option<&str> {
+        self.config
+            .get(RENAMED_FROM)
+            .filter(|name| !name.is_empty())
+    }
+
+    /// Renames the project from `old` to `new` (ticket 417): `project`
+    /// becomes `new`, `renamed-from` records `old`, and a declared
+    /// `{old}-tickets` or `{old}-documents` becomes the new name. The one
+    /// deliberate way past [`set_project`](Self::set_project)'s refusal.
+    /// Returns whether anything changed: already `new`, it's a no-op.
+    pub fn rename_project(&mut self, old: &str, new: &str) -> Result<bool> {
+        validate_project_name(new)?;
+        match self.project() {
+            Some(current) if crate::names::same(current, new) => return Ok(false),
+            Some(current) if !crate::names::same(current, old) => {
+                bail!("this board's project is '{current}', not '{old}'")
+            }
+            _ => {}
+        }
+        self.config.set(PROJECT, new);
+        self.config.set(RENAMED_FROM, old);
+        let renamed: Vec<String> = self
+            .repos()
+            .into_iter()
+            .map(|repo| {
+                for kind in ["tickets", "documents"] {
+                    if crate::names::same(&repo, &format!("{old}-{kind}")) {
+                        return format!("{new}-{kind}");
+                    }
+                }
+                repo
+            })
+            .collect();
+        if !renamed.is_empty() {
+            self.config.set(REPOS, &renamed.join(","));
+        }
+        Ok(true)
     }
 
     /// The project group this board belongs to: the name of the folder that
@@ -1547,6 +1592,48 @@ mod tests {
         settings.declare_repo("rite-ui").unwrap();
         settings.save(&board).unwrap();
         assert_eq!(load(&board).repos(), ["rite-ui"]);
+    }
+
+    #[test]
+    fn rename_project_records_the_old_name_and_renames_its_own_repositories() {
+        let dir = tempfile::tempdir().unwrap();
+        let board = board(dir.path());
+        let mut settings = load(&board);
+        settings.set_project("kanrite-hosted").unwrap();
+        settings.declare_repo("kanrite-hosted-tickets").unwrap();
+        settings.declare_repo("kanrite-hosted-infra").unwrap();
+        settings.declare_repo("Kanrite-Hosted-Documents").unwrap();
+        assert!(
+            settings
+                .rename_project("kanrite-hosted", "oberi-rite")
+                .unwrap()
+        );
+        settings.save(&board).unwrap();
+        let settings = load(&board);
+        assert_eq!(settings.project(), Some("oberi-rite"));
+        assert_eq!(settings.renamed_from(), Some("kanrite-hosted"));
+        // Only the project's own two follow; a code repository keeps its name.
+        assert_eq!(
+            settings.repos(),
+            [
+                "oberi-rite-tickets",
+                "kanrite-hosted-infra",
+                "oberi-rite-documents"
+            ]
+        );
+    }
+
+    #[test]
+    fn rename_project_is_a_no_op_once_done_and_refuses_another_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = load(&board(dir.path()));
+        settings.set_project("demo").unwrap();
+        assert!(settings.rename_project("demo", "acme").unwrap());
+        assert!(!settings.rename_project("demo", "acme").unwrap());
+        assert!(settings.rename_project("other", "next").is_err());
+        assert!(settings.rename_project("acme", "has space").is_err());
+        // set_project still refuses a change: only a rename gets past it.
+        assert!(settings.set_project("demo").is_err());
     }
 
     #[test]
