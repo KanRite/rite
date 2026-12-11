@@ -2529,5 +2529,9 @@ Invocation model by major (breaking changes):
   directly (the one exception was the initial full-source-tree restore after
   this repo's history was reset). Workflow-file changes need a
   `workflow`-scoped token.
-- Co-authored commits use the bot identity, not the Anthropic no-reply:
-  `Co-Authored-By: Claude <84191722+oberijoe@users.noreply.github.com>`.
+- **No `Co-Authored-By` line** on commits (ticket 418; the bot identity
+  rule before it is retired).
+- **Every PR needs an approving review**: request one from `oberijoe` for
+  the time being (`gh pr edit N --add-reviewer oberijoe`, or the REST
+  `requested_reviewers` endpoint when `gh pr edit` trips over the retired
+  Projects classic API).
