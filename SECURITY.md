@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Fixes go into the latest 4.x release. Older releases aren't patched: the way
+Fixes go into the latest release. Older releases aren't patched: the way
 to a fix is to update, which the installer does when run again:
 
 ```bash
